@@ -1,0 +1,166 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Слабое звено — экран</title><link rel="stylesheet" href="/common.css">
+<style>
+body{font-size:2.2vh;height:100vh;overflow:hidden}
+#app{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:2vh 3vw;text-align:center}
+h1{font-size:6vh}h2{font-size:4.5vh}.huge{font-size:14vh;font-weight:800;font-variant-numeric:tabular-nums}
+.stage{display:grid;grid-template-columns:28vw 1fr;gap:4vw;width:100%;align-items:center}
+.ladder{display:flex;flex-direction:column-reverse;gap:1vh}
+.step{border:2px solid #2a3970;border-radius:999px;padding:1vh;font-size:3.6vh;font-weight:700;background:#0d1736}
+.step.done{background:#1d3a8a;border-color:#6d8cff}.step.next{border-color:#ffd15c;box-shadow:0 0 2vh #ffd15c88}
+.players{display:flex;flex-wrap:wrap;justify-content:center;gap:1.5vh}
+.p{border:2px solid #2a3970;border-radius:2vh;padding:1.5vh 2vw;background:#0d1736;font-size:3.2vh;font-weight:700}
+.p.turn{border-color:#ffd15c;background:#4a3800}.p.off{opacity:.3;text-decoration:line-through}
+.p small{display:block;font-size:2vh;font-weight:400}
+.em{font-size:1.35em;margin-right:.3em;vertical-align:-.08em}
+.bar{height:1.6vh;background:#0d1736;border:1px solid #2a3970;border-radius:9px;overflow:hidden;width:34vw;margin:0 auto}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd15c,#ff9d3c)}
+#qr{background:#fff;padding:1.5vh;border-radius:2vh}#qr svg{display:block;width:30vh;height:30vh}
+#ctl{position:fixed;right:1vw;bottom:1vh;display:flex;gap:1vw}
+#ctl button{width:auto;font-size:2vh;padding:1vh 2vh}
+#mic{position:fixed;left:1vw;bottom:1.4vh;font-size:1.9vh;color:#8d9bc4;max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mic.on{color:#4ee08a}#mic.bad{color:#ff5b6e}#mic.hit{color:#ffd15c;font-weight:700}
+.flash-right{animation:g .6s}.flash-wrong{animation:r .6s}.flash-bank{animation:y .6s}
+@keyframes g{0%{background:#12773f}}@keyframes r{0%{background:#97202f}}@keyframes y{0%{background:#8a6400}}
+</style></head><body><div id="app"></div>
+<div id="mic"></div>
+<div id="ctl"><button id="snd">🔈 Включить звук</button><button id="micbtn">🎤 Включить микрофон</button></div>
+<script src="/qr.js"></script><script src="/voice.js"></script><script src="/common.js"></script><script>
+let audio = null, prevKey = '', lastTick = 0;
+$('#snd').onclick = () => { audio = new AudioContext(); $('#snd').remove(); beep(660, .15); };
+function beep(freq, dur, type = 'sine', delay = 0) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
+  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+}
+setInterval(() => {      // тиканье в последние 10 секунд
+  if (!state || state.phase !== 'round' || state.paused) return;
+  const sec = Math.ceil((deadline - Date.now()) / 1000);
+  if (sec <= 10 && sec > 0 && sec !== lastTick) { lastTick = sec; beep(1000, .08, 'square'); }
+}, 100);
+
+/* ---------- Голосовой «банк» ----------
+   Слушаем микрофон ноутбука. После смены хода есть окно в несколько секунд:
+   если в нём прозвучало «банк» (отдельно или сразу после имени игрока),
+   отправляем серверу команду. Сервер сам проверяет окно, номер хода и что цепочка не пуста. */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const WINDOW_MS = 7000;
+const PIN = new URLSearchParams(location.search).get('pin') || '';
+let rec = null, micWanted = false, retryMs = 300;
+let latestText = {}, base = {}, winSeq = null, winOpen = 0, winClosed = false, firedSeq = null, heard = '';
+
+function setMic(text, cls = '') { $('#mic').textContent = text; $('#mic').className = cls; }
+function startMic() {
+  if (!SR) return setMic('🎤 Этот браузер не умеет слушать. Откройте экран в Chrome или Edge', 'bad');
+  if (!window.isSecureContext) return setMic('🎤 Микрофон работает только по адресу localhost (не по IP)', 'bad');
+  $('#micbtn').remove(); micWanted = true; spawn();
+}
+$('#micbtn').onclick = startMic;
+function spawn() {
+  rec = new SR();
+  rec.lang = 'ru-RU'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+  rec.onstart = () => { latestText = {}; base = {}; retryMs = 300; setMic('🎤 слушаю', 'on'); };
+  rec.onresult = onResult;
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { micWanted = false; setMic('🎤 нет доступа к микрофону, разрешите его в браузере', 'bad'); }
+    else if (e.error === 'network') { retryMs = 3000; setMic('🎤 нужен интернет: распознавание идёт через сервис браузера', 'bad'); }
+  };
+  rec.onend = () => { if (micWanted) setTimeout(() => { try { spawn(); } catch {} }, retryMs); };
+  rec.start();
+}
+function turnName() { const p = state && state.players.find(p => p.id === state.turn); return p ? p.name : ''; }
+function canFire() {
+  return state && state.phase === 'round' && !state.paused && state.chain > 0 &&
+    winSeq === state.turnSeq && !winClosed && firedSeq !== winSeq && Date.now() - winOpen <= WINDOW_MS;
+}
+// слова, сказанные с момента смены хода (то, что звучало раньше, отрезаем)
+function windowTokens() {
+  return Object.keys(latestText).map(Number).sort((a, b) => a - b)
+    .flatMap(i => Voice.tokens(latestText[i]).slice(base[i] || 0));
+}
+function onResult(e) {
+  let hit = false;
+  for (let i = e.resultIndex; i < e.results.length; i++) {
+    const r = e.results[i], alts = [];
+    for (let k = 0; k < r.length; k++) alts.push(r[k].transcript);
+    latestText[i] = alts[0];
+    heard = alts[0].trim();
+    if (alts.some(Voice.hasBank)) hit = true;
+  }
+  if (hit) { setMic('🎤 услышал «банк»', 'hit'); setTimeout(() => { if ($('#mic').textContent.includes('услышал')) setMic('🎤 слушаю: «' + heard + '»', 'on'); }, 1500); }
+  else setMic('🎤 слушаю: «' + heard + '»', 'on');
+  if (!canFire()) return;
+  const toks = windowTokens(), res = Voice.analyze(toks, turnName());
+  if (res.closed) { winClosed = true; return; }      // ведущий уже читает вопрос
+  if (res.fire) {
+    firedSeq = winSeq;
+    const phrase = toks.join(' ');
+    setMic('🎤 засчитан банк: «' + phrase + '»', 'hit');
+    fetch('/api', { method: 'POST', body: JSON.stringify({ type: 'voiceBank', seq: winSeq, phrase, pin: PIN }) }).catch(() => {});
+  }
+}
+function trackWindow(s) {      // при каждой смене хода открываем новое окно
+  if (s.phase === 'round' && !s.paused && s.turnSeq !== winSeq) {
+    winSeq = s.turnSeq; winOpen = Date.now(); winClosed = false;
+    base = {}; for (const i in latestText) base[i] = Voice.tokens(latestText[i]).length;
+  }
+}
+
+/* ---------- Экран ---------- */
+const face = p => `<span class="em">${p.emoji}</span>${esc(p.name)}`;
+function chips(s, extra = () => '') {
+  return `<div class="players">${s.players.map(p => `<div class="p ${p.active ? '' : 'off'} ${p.id === s.turn && s.phase === 'round' ? 'turn' : ''}">${face(p)}${extra(p)}</div>`).join('')}</div>`;
+}
+function sounds(s) {
+  const key = s.players.length + s.phase + s.chain + s.bank + s.turn + s.last + (s.duel ? JSON.stringify(s.duel.marks) : '');
+  if (key === prevKey) return; const first = !prevKey; prevKey = key;
+  if (first) return;
+  if (s.phase === 'round' && s.last === 'right') beep(880, .2);
+  if (s.phase === 'round' && s.last === 'wrong') beep(150, .4, 'sawtooth');
+  if (s.phase === 'round' && s.last === 'bank') { beep(1200, .1); beep(1600, .25, 'sine', .1); }
+  if (s.phase === 'roundEnd') {
+    if (s.reason === 'max') [523, 659, 784, 1047].forEach((f, i) => beep(f, .3, 'triangle', i * .12));
+    else { beep(300, .3, 'square'); beep(200, .6, 'square', .3); }
+  }
+  if (s.phase === 'out') { beep(220, .4, 'sawtooth'); beep(165, .4, 'sawtooth', .35); beep(110, 1, 'sawtooth', .7); }
+  if (s.phase === 'winner') [523, 659, 784, 1047].forEach((f, i) => beep(f, .5, 'triangle', i * .18));
+  if (s.phase === 'round' && s.last) { document.body.classList.remove('flash-right', 'flash-wrong', 'flash-bank');
+    void document.body.offsetWidth; document.body.classList.add('flash-' + s.last); }
+}
+function render(s) {
+  sounds(s); trackWindow(s);
+  let h = '';
+  if (s.phase === 'lobby') {
+    const qr = qrcode(0, 'M'); qr.addData(s.url); qr.make();
+    h = `<h1 class="gold">Слабое звено</h1><div id="qr">${qr.createSvgTag({ scalable: true, margin: 0 })}</div>
+      <h2 style="text-transform:none">${esc(s.url)}</h2><p class="dim">Подключитесь к тому же Wi-Fi и наведите камеру</p>${chips(s)}`;
+  } else if (s.phase === 'ready') {
+    h = `<h1>${s.isFinal ? 'Финальный раунд · банк ×3' : 'Раунд ' + s.round}</h1><div class="huge clock"></div>
+      <h2>Начинает ${esc(nameOf(s.turn))}</h2>${chips(s)}`;
+  } else if (s.phase === 'round') {
+    h = `<div class="stage"><div class="ladder">${s.CHAIN.map((v, i) =>
+        `<div class="step ${i < s.chain ? 'done' : ''} ${i === s.chain ? 'next' : ''}">${money(v)}</div>`).join('')}</div>
+      <div><div class="huge clock"></div><p class="dim">${s.paused ? 'ПАУЗА' : 'отвечает'}</p><h1 class="gold">${esc(nameOf(s.turn))}</h1>
+      <h2 style="margin:3vh 0 1vh">Банк: ${money(s.bank)} <span class="dim">из ${money(s.MAX)}</span></h2>
+      <div class="bar" style="margin-bottom:3vh"><i style="width:${Math.min(100, s.bank / s.MAX * 100)}%"></i></div>${chips(s)}</div></div>`;
+  } else if (s.phase === 'roundEnd') {
+    h = `<h1>${s.reason === 'max' ? '🎉 Максимум банка!' : 'Раунд окончен'}</h1><p class="dim">в банк раунда</p><div class="huge gold">${money(s.bank)}</div><h2>Общий банк: ${money(s.total)}</h2>`;
+  } else if (s.phase === 'voting') {
+    h = `<h1>Кто самое слабое звено?</h1><p class="dim">Голосуйте в телефонах</p>${chips(s, p => p.active ? `<small>${p.voted ? '✓ голос принят' : 'думает…'}</small>` : '')}`;
+  } else if (s.phase === 'reveal') {
+    h = `<h1>Голоса</h1>${chips(s, p => p.active ? `<small class="gold">против: ${votesCount(p.id)}</small><small class="dim">${s.votes[p.id] ? '→ ' + esc(nameOf(s.votes[p.id])) : ''}</small>` : '')}
+      <h2>💪 Сильное звено: ${esc(nameOf(s.stronger))}</h2><h2>🪫 По статистике слабое: ${esc(nameOf(s.weaker))}</h2>`;
+  } else if (s.phase === 'out') {
+    h = `<div class="huge red">${esc(nameOf(s.out))}</div><h1>Вы — самое слабое звено.<br>Прощайте!</h1>`;
+  } else if (s.phase === 'duelPick' || s.phase === 'duel') {
+    h = `<h1 class="gold">Финальная дуэль</h1><h2>Банк: ${money(s.total)}</h2>` + [s.duel.a, s.duel.b].map(id =>
+      `<div class="p ${s.duel.turn === id ? 'turn' : ''}" style="min-width:50vw">${esc(nameOf(id))}<div style="font-size:5vh;letter-spacing:1vw">${
+        s.duel.marks[id].map(m => m ? '🟢' : '🔴').join('') + '⚪'.repeat(Math.max(0, 5 - s.duel.marks[id].length))}</div></div>`).join('');
+  } else if (s.phase === 'winner') {
+    h = `<h1>Победитель</h1><div class="huge gold">🏆 ${esc(nameOf(s.winner))}</div><h2>Выигрыш: ${money(s.total)}</h2><p>С Новым годом!</p>`;
+  }
+  $('#app').innerHTML = h;
+}
+connect('role=tv', render);
+</script></body></html>

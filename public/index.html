@@ -1,0 +1,73 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Слабое звено</title><link rel="stylesheet" href="/common.css"></head><body>
+<div class="wrap"><h2 class="center gold">Слабое звено</h2>
+  <form id="join" class="card hide" style="display:grid;gap:12px">
+    <input id="name" maxlength="20" placeholder="Ваше имя" autocomplete="off">
+    <p id="hint" class="dim center"></p>
+    <div id="emojis" class="emojis"></div>
+    <button class="bank">Войти в игру</button>
+  </form>
+  <div id="app"></div>
+</div>
+<script src="/common.js"></script><script>
+let pid = null; try { pid = localStorage.getItem('pid'); } catch {}
+let es = null, chosen = null;
+
+function start() {
+  if (es) es.close();
+  es = connect('role=player&pid=' + encodeURIComponent(pid || ''), render);
+}
+
+function showJoin(s) {
+  $('#join').classList.remove('hide'); $('#app').innerHTML = '';
+  const lobby = s.phase === 'lobby';
+  $('#emojis').classList.toggle('hide', !lobby);
+  $('#hint').textContent = lobby ? 'Введите имя и выберите смайлик'
+    : 'Игра уже идёт. Если вы уже играли, введите то же имя, чтобы вернуться.';
+  const taken = new Set(s.players.map(p => p.emoji));
+  if (!chosen || taken.has(chosen)) {
+    const free = s.emojis.filter(e => !taken.has(e));
+    chosen = free[Math.floor(Math.random() * free.length)];
+  }
+  $('#emojis').innerHTML = s.emojis.map(e =>
+    `<button type="button" data-e="${e}" class="${e === chosen ? 'sel' : ''}" ${taken.has(e) ? 'disabled' : ''}>${e}</button>`).join('');
+  document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { chosen = b.dataset.e; showJoin(state); });
+}
+$('#join').onsubmit = async e => {
+  e.preventDefault();
+  const d = await api({ type: 'join', name: $('#name').value, emoji: chosen });
+  if (!d) return;
+  pid = d.id; try { localStorage.setItem('pid', pid); } catch {}
+  start();
+};
+
+const msg = (big, small = '') => `<div class="card center"><h2>${big}</h2><p class="dim">${small}</p></div>`;
+
+function render(s) {
+  const me = s.players.find(p => p.id === pid);
+  if (!me) return showJoin(s);          // не вошли, нас удалили или началась новая игра
+  $('#join').classList.add('hide');
+  let html = `<p class="center dim">Вы: <b>${me.emoji} ${esc(me.name)}</b></p>`;
+  const bankLine = `<div class="card center"><span class="dim">Общий банк</span><h1 class="gold">${money(s.total)}</h1></div>`;
+  if (s.phase === 'winner') html += msg(s.winner === pid ? '🏆 Вы победили!' : 'Победил(а) ' + esc(nameOf(s.winner))) + bankLine;
+  else if (!me.active) html += msg('Вы — самое слабое звено', 'Прощайте! Можно болеть и комментировать.');
+  else if (s.phase === 'lobby') html += msg('Вы в игре', 'Ждём остальных');
+  else if (s.phase === 'ready') html += msg('Раунд ' + s.round, s.turn === pid ? 'Вы начинаете!' : 'Начинает ' + esc(nameOf(s.turn)));
+  else if (s.phase === 'round') html += `<div class="card center"><h1 class="clock"></h1></div>` +
+    (s.turn === pid ? msg('<span class="gold">Ваш ход</span>', 'Скажите «Банк» до вопроса или отвечайте') : msg('Отвечает ' + esc(nameOf(s.turn)))) +
+    `<p class="center dim">В банке раунда: ${money(s.bank)}</p>`;
+  else if (s.phase === 'voting') {
+    html += `<h3 class="center">Кто самое слабое звено?</h3>` +
+      s.players.filter(p => p.active && p.id !== pid).map(p =>
+        `<button data-id="${p.id}" class="${s.myVote === p.id ? 'sel' : ''}">${p.emoji} ${esc(p.name)}</button>`).join('') +
+      `<p class="center dim">${s.myVote ? 'Голос принят, можно передумать до вскрытия' : 'Никому не показывайте экран'}</p>`;
+  }
+  else if (s.phase === 'reveal') html += msg('Смотрим на экран', 'Голоса вскрыты');
+  else if (s.phase === 'out') html += msg(esc(nameOf(s.out)) + ' покидает игру');
+  else if (s.phase === 'duelPick' || s.phase === 'duel') html += msg('Финальная дуэль', s.duel.turn === pid ? 'Ваш вопрос!' : '');
+  else html += msg('Раунд окончен', s.reason === 'max' ? 'Набрали максимум банка!' : '') + bankLine;
+  $('#app').innerHTML = html;
+  document.querySelectorAll('[data-id]').forEach(b => b.onclick = () => api({ type: 'vote', pid, target: b.dataset.id }));
+}
+start();
+</script></body></html>

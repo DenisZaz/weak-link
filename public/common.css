@@ -1,0 +1,20 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.35 system-ui,'Segoe UI',Roboto,sans-serif;background:radial-gradient(circle at 50% 0,#14285c,#050914 70%) fixed;color:#eef3ff;min-height:100vh}
+h1,h2,h3{letter-spacing:.04em;text-transform:uppercase}
+.gold{color:#ffd15c}.dim{color:#8d9bc4}.red{color:#ff5b6e}.green{color:#4ee08a}
+button,input{font:inherit;border-radius:12px;border:1px solid #3a4d8f;padding:14px 16px;background:#17234a;color:#fff;width:100%}
+button{cursor:pointer;font-weight:700}
+button:active{transform:scale(.98)}button:disabled{opacity:.35}
+.ok{background:#12773f;border-color:#2bc36d}.no{background:#97202f;border-color:#e0495b}
+.bank{background:#8a6400;border-color:#ffd15c}.sel{outline:3px solid #ffd15c}
+.wrap{max-width:520px;margin:0 auto;padding:16px;display:grid;gap:12px}
+.card{background:#0d1736cc;border:1px solid #2a3970;border-radius:16px;padding:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.center{text-align:center}
+.toast{position:fixed;left:12px;right:12px;bottom:12px;background:#97202f;padding:12px;border-radius:12px;text-align:center}
+.hide{display:none!important}
+.toast.ok{background:#12773f}
+.emojis{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.emojis button{padding:6px 0;font-size:26px;line-height:1.2;text-align:center}
+.emojis button:disabled{opacity:.15}
+a.btn{display:block;text-align:center;text-decoration:none;color:#fff;border-radius:12px;border:1px solid #3a4d8f;padding:14px 16px;background:#17234a;font-weight:700}

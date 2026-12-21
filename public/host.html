@@ -1,0 +1,86 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ведущий</title><link rel="stylesheet" href="/common.css"></head><body>
+<div class="wrap" id="app"></div>
+<script src="/common.js"></script><script>
+let pin = ''; try { pin = sessionStorage.getItem('pin') || ''; } catch {}
+let lastVoiceN = null;
+const act = (type, extra = {}) => api({ type, pin, ...extra });
+const btn = (label, type, cls = '', extra = {}, off = false) =>
+  `<button class="${cls}" data-act="${type}" data-x='${JSON.stringify(extra)}' ${off ? 'disabled' : ''}>${label}</button>`;
+
+async function login() {
+  const ok = await fetch('/api', { method: 'POST', body: JSON.stringify({ type: 'checkPin', pin }) }).then(r => r.ok);
+  if (ok) return connect('role=host&pin=' + pin, render);
+  $('#app').innerHTML = `<form class="card" style="display:grid;gap:12px"><h3>PIN ведущего</h3>
+    <input id="pin" inputmode="numeric" placeholder="из окна сервера"><button>Войти</button></form>`;
+  $('form').onsubmit = e => { e.preventDefault(); pin = $('#pin').value.trim();
+    try { sessionStorage.setItem('pin', pin); } catch {} login(); };
+}
+const card = x => `<div class="card">${x}</div>`;
+const qa = s => card(`<p class="dim">Вопрос для: <b class="gold">${esc(nameOf(s.phase === 'duel' ? s.duel.turn : s.turn))}</b></p>
+  <h2 style="text-transform:none;margin:8px 0">${esc(s.q.q)}</h2><p class="green">Ответ: <b>${esc(s.q.a)}</b></p>`);
+const stats = s => card(s.players.filter(p => p.active).map(p =>
+  `<p>${p.id === s.stronger ? '💪 ' : p.id === s.weaker ? '🪫 ' : ''}<b>${p.emoji} ${esc(p.name)}</b>
+   <span class="dim">верно ${p.right}, ошибок ${p.wrong}, в банк ${money(p.banked)}</span></p>`).join(''));
+
+function render(s) {
+  if (lastVoiceN !== null && s.voiceN > lastVoiceN) toast('🎤 Банк по голосу: ' + nameOf(s.turn) + (s.voicePhrase ? ' · услышано «' + s.voicePhrase + '»' : ''), true);
+  lastVoiceN = s.voiceN;
+  const act2 = s.players.filter(p => p.active);
+  let h = `<p class="center dim">Раунд ${s.round || '—'}${s.isFinal ? ' (финальный, банк ×3)' : ''} · общий банк ${money(s.total)}</p>`;
+  if (s.phase === 'lobby') {
+    h += card(`<h3>Игроки: ${s.players.length}</h3>` + s.players.map(p =>
+        `<div class="row" style="margin-top:8px;align-items:center"><b>${p.emoji} ${esc(p.name)}</b>${btn('Убрать', 'removePlayer', '', { id: p.id })}</div>`).join('')) +
+      btn('+ Игрок без телефона', 'add') +
+      btn('Начать игру', 'start', 'ok', {}, s.players.length < 3) + btn('Очистить список', 'wipe') +
+      `<a class="btn" href="/questions" target="_blank">✏️ Редактор вопросов (сейчас ${s.qCount})</a>`;
+  } else if (s.phase === 'ready') {
+    h += card(`<h2>Раунд ${s.round}</h2><p>Начинает <b>${esc(nameOf(s.turn))}</b>. Время: <span class="clock"></span></p>`) +
+      btn('▶ Запустить таймер', 'go', 'ok');
+  } else if (s.phase === 'round') {
+    h += `<div class="center"><h1 class="clock"></h1><p>Цепочка: <b class="gold">${s.chain ? money(s.CHAIN[s.chain - 1]) : 0}</b> · банк ${money(s.bank)} из ${money(s.MAX)}</p></div>` + qa(s) +
+      btn('БАНК', 'bank', 'bank', {}, !s.chain || s.paused) +
+      `<div class="row">${btn('✓ Верно', 'answer', 'ok', { ok: true }, s.paused)}${btn('✗ Неверно', 'answer', 'no', { ok: false }, s.paused)}</div>
+       <div class="row">${btn(s.paused ? '▶ Продолжить' : '⏸ Пауза', 'pause')}${btn('↶ Отменить', 'undo', '', {}, !s.canUndo)}</div>` +
+      btn('Закончить раунд досрочно', 'endRound');
+  } else if (s.phase === 'roundEnd') {
+    h += card(`<h2>Раунд окончен</h2>${s.reason === 'max' ? '<p class="gold">🎉 Банк достиг максимума, раунд завершён автоматически</p>' : ''}<p>В банке раунда: <b class="gold">${money(s.bank)}</b></p>`) + stats(s) +
+      (s.canUndo ? btn('↶ Отменить последнее действие (вернуться в раунд)', 'undo') : '') +
+      btn(s.isFinal ? 'К финальной дуэли' : 'Открыть голосование', 'openVoting', 'ok');
+  } else if (s.phase === 'voting') {
+    const n = Object.keys(s.votes).length;
+    h += card(`<h3>Проголосовали: ${n} из ${act2.length}</h3>` + act2.map(v =>
+      `<p style="margin-top:8px">${v.emoji} ${esc(v.name)} ${v.voted ? '✓' : '…'}</p>
+       <select data-voter="${v.id}" style="width:100%;padding:8px"><option value="">голос вручную (без телефона)</option>${
+         act2.filter(t => t.id !== v.id).map(t => `<option value="${t.id}">${t.emoji} ${esc(t.name)}</option>`).join('')}</select>`).join('')) +
+      stats(s) + btn('Вскрыть голоса', 'reveal', 'ok', {}, !n);
+  } else if (s.phase === 'reveal') {
+    h += stats(s) + card(s.leaders.length > 1 ? '<b>Ничья.</b> Решает сильное звено: ' + esc(nameOf(s.stronger)) : 'Решение принято') +
+      s.leaders.map(id => btn('Выгнать: ' + esc(nameOf(id)), 'eliminate', 'no', { id })).join('');
+  } else if (s.phase === 'out') {
+    h += card(`<h3>${esc(nameOf(s.out))}, вы — самое слабое звено. Прощайте!</h3>`) + btn('Следующий раунд', 'nextRound', 'ok');
+  } else if (s.phase === 'duelPick') {
+    h += card(`Кто отвечает первым? Выбирает ${esc(nameOf(s.stronger))}.`) +
+      [s.duel.a, s.duel.b].map(id => btn(esc(nameOf(id)), 'duelStart', 'ok', { id })).join('');
+  } else if (s.phase === 'duel') {
+    h += card([s.duel.a, s.duel.b].map(id => `<p>${esc(nameOf(id))}: ${s.duel.marks[id].map(m => m ? '🟢' : '🔴').join('')}</p>`).join('')) + qa(s) +
+      `<div class="row">${btn('✓ Верно', 'duelAnswer', 'ok', { ok: true })}${btn('✗ Неверно', 'duelAnswer', 'no', { ok: false })}</div>`;
+  } else if (s.phase === 'winner') {
+    h += card(`<h2>🏆 ${esc(nameOf(s.winner))}</h2><p>Выигрыш: ${money(s.total)}</p>`);
+  }
+  if (s.phase !== 'lobby') h += `<details class="dim"><summary>Сброс</summary>${btn('Новая игра с теми же', 'restart')}</details>`;
+  $('#app').innerHTML = h;
+  document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const type = b.dataset.act, extra = JSON.parse(b.dataset.x);
+    if (type === 'add') { const name = prompt('Имя игрока'); if (name) act('addPlayer', { name }); return; }
+    if ((type === 'restart' || type === 'wipe' || type === 'endRound') && !confirm('Точно?')) return;
+    b.disabled = true;                       // защита от двойного нажатия
+    act(type, extra).then(r => { if (!r) b.disabled = false; });
+  });
+  document.querySelectorAll('[data-voter]').forEach(sel => {
+    sel.value = s.votes[sel.dataset.voter] || '';
+    sel.onchange = () => sel.value && act('voteFor', { voter: sel.dataset.voter, target: sel.value });
+  });
+}
+login();
+</script></body></html>

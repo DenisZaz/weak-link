@@ -1,0 +1,158 @@
+'use strict';
+// Запуск: node server.js   (внешние пакеты не нужны)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { createGame } = require('./game');
+
+const PORT = Number(process.env.PORT) || 3000;
+const PIN = process.env.PIN || String(crypto.randomInt(1000, 10000));
+const SAVE = path.join(__dirname, 'save.json');
+// questions.txt: стартовый набор, лежит в репозитории.
+// questions.local.txt: ваши вопросы из редактора, git их не трогает и обновления их не затирают.
+const QDEFAULT = path.join(__dirname, 'questions.txt');
+const QFILE = path.join(__dirname, 'questions.local.txt');
+const QBAK = path.join(__dirname, 'questions.local.bak.txt');
+
+function loadQuestions() {
+  const list = fs.readFileSync(fs.existsSync(QFILE) ? QFILE : QDEFAULT, 'utf8')
+    .replace(/^\uFEFF/, '').split(/\r?\n/)
+    .filter(l => l.trim() && !l.startsWith('#') && l.includes('|'))
+    .map(l => { const i = l.lastIndexOf('|'); return { q: l.slice(0, i).trim(), a: l.slice(i + 1).trim() }; });
+  if (!list.length) throw new Error('В questions.txt нет вопросов');
+  return list;
+}
+
+// проверка списка, пришедшего со страницы редактора
+function cleanQuestions(list) {
+  if (!Array.isArray(list)) throw new Error('Неверный формат');
+  const out = [];
+  for (const it of list) {
+    const q = String((it && it.q) || '').replace(/\s+/g, ' ').replace(/^#+\s*/, '').trim().slice(0, 300);
+    const a = String((it && it.a) || '').replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (!q && !a) continue;
+    if (!q || !a) throw new Error('У каждого вопроса должны быть и вопрос, и ответ');
+    out.push({ q, a });
+  }
+  if (out.length < 5) throw new Error('Нужно минимум 5 вопросов');
+  if (out.length > 3000) throw new Error('Слишком много вопросов');
+  return out;
+}
+
+function saveQuestions(list) {
+  const head = '# Формат: вопрос | ответ. Одна строка на вопрос. Удобнее править на странице /questions\n';
+  try { fs.copyFileSync(fs.existsSync(QFILE) ? QFILE : QDEFAULT, QBAK); } catch { /* копию сделать не вышло */ }
+  const tmp = QFILE + '.tmp';
+  fs.writeFileSync(tmp, head + list.map(x => `${x.q} | ${x.a}`).join('\n') + '\n');
+  fs.renameSync(tmp, QFILE);
+}
+
+function lanIp() {
+  if (process.env.IP) return process.env.IP;
+  const found = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces()))
+    for (const i of list || [])
+      if (i.family === 'IPv4' && !i.internal) found.push({ name, ip: i.address });
+  const score = f => (/virtual|vmware|vbox|vethernet|wsl|docker|vpn|tap|tun/i.test(f.name) ? 10 : 0)
+    + (f.ip.startsWith('192.168.') ? 0 : f.ip.startsWith('10.') ? 1 : 2);
+  found.sort((a, b) => score(a) - score(b));
+  return found[0] ? found[0].ip : 'localhost';
+}
+
+const questions = loadQuestions();
+const game = createGame(questions);
+try { game.load(JSON.parse(fs.readFileSync(SAVE, 'utf8'))); console.log('Продолжаем сохранённую партию (сброс: удалить save.json)'); }
+catch { /* новой партии сохранения нет */ }
+
+const URL_BASE = `http://${lanIp()}:${PORT}`;
+const clients = new Set();
+const isLocal = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+const hostOk = (req, pin) => isLocal(req) || pin === PIN;
+
+function send(c) {
+  const view = game.view(c.role, c.pid);
+  view.url = URL_BASE;
+  c.res.write(`data: ${JSON.stringify(view)}\n\n`);
+}
+function broadcast() {
+  clients.forEach(send);
+  fs.writeFile(SAVE, JSON.stringify(game.dump()), () => {});
+}
+setInterval(() => { if (game.tick()) broadcast(); }, 200);
+setInterval(() => clients.forEach(c => c.res.write(': ping\n\n')), 15000);
+
+const PAGES = { '/': 'index.html', '/tv': 'tv.html', '/host': 'host.html', '/questions': 'questions.html',
+  '/common.css': 'common.css', '/common.js': 'common.js', '/qr.js': 'qr.js', '/voice.js': 'voice.js' };
+const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+
+function json(res, code, body) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(body));
+}
+
+http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/events') {
+    const role = url.searchParams.get('role');
+    if (!['tv', 'host', 'player'].includes(role)) return json(res, 400, { error: 'role' });
+    if (role === 'host' && !hostOk(req, url.searchParams.get('pin'))) return json(res, 403, { error: 'Неверный PIN' });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    const c = { res, role, pid: url.searchParams.get('pid') };
+    clients.add(c); send(c);
+    req.on('close', () => clients.delete(c));
+    return;
+  }
+  if (req.method === 'POST' && url.pathname === '/api') {
+    let body = '';
+    req.on('data', d => { body += d; if (body.length > 1e6) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const a = JSON.parse(body);
+        game.tick();
+        if (a.type === 'join') {
+          // тот же игрок вернулся с новой вкладки или телефона
+          const name = String(a.name || '').trim().toLowerCase();
+          const old = game.view('tv').players.find(p => p.name.toLowerCase() === name);
+          if (old && ![...clients].some(c => c.pid === old.id)) return json(res, 200, { id: old.id });
+          const id = crypto.randomUUID();
+          game.addPlayer(id, a.name, a.emoji); broadcast();
+          return json(res, 200, { id });
+        }
+        if (a.type === 'vote') game.vote(a.pid, a.target);
+        else if (a.type === 'checkPin') {
+          if (!hostOk(req, a.pin)) return json(res, 403, { error: 'Неверный PIN' });
+        } else if (a.type === 'questionsGet') {
+          if (!hostOk(req, a.pin)) return json(res, 403, { error: 'Неверный PIN' });
+          return json(res, 200, { questions: game.getQuestions() });
+        } else if (a.type === 'questionsSave') {
+          if (!hostOk(req, a.pin)) return json(res, 403, { error: 'Неверный PIN' });
+          const list = cleanQuestions(a.list);
+          game.setQuestions(list);       // бросит ошибку, если сейчас идёт раунд
+          saveQuestions(list);
+          broadcast();
+          return json(res, 200, { ok: true, count: list.length });
+        } else {
+          if (!hostOk(req, a.pin)) return json(res, 403, { error: 'Неверный PIN' });
+          if (!Object.hasOwn(game.host, a.type)) throw new Error('Неизвестное действие');
+          if (a.type === 'addPlayer') a.id = crypto.randomUUID();
+          game.host[a.type](a);
+        }
+        broadcast();
+        json(res, 200, { ok: true });
+      } catch (e) { json(res, 400, { error: e.message }); }
+    });
+    return;
+  }
+  const file = PAGES[url.pathname];
+  if (!file) { res.writeHead(404); return res.end('Not found'); }
+  res.writeHead(200, { 'Content-Type': TYPES[file.split('.').pop()] + '; charset=utf-8' });
+  fs.createReadStream(path.join(__dirname, 'public', file)).pipe(res);
+}).listen(PORT, '0.0.0.0', () => {
+  console.log(`\nСЛАБОЕ ЗВЕНО запущено. Вопросов: ${questions.length}\n`);
+  console.log(`  Телевизор (на этом ноутбуке): http://localhost:${PORT}/tv`);
+  console.log(`  Игроки (телефоны):            ${URL_BASE}`);
+  console.log(`  Ведущий (телефон):            ${URL_BASE}/host   PIN: ${PIN}`);
+  console.log(`  Редактор вопросов:            ${URL_BASE}/questions   (на ноутбуке: http://localhost:${PORT}/questions)\n`);
+});
