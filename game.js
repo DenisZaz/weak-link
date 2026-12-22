@@ -6,7 +6,7 @@ const FIRST_ROUND_SEC = 150;   // длительность первого рау
 const STEP_SEC = 10;           // каждый следующий короче на столько
 const MIN_SEC = 90;
 const DUEL_PAIRS = 5;
-const VOICE_WINDOW_MS = 8000;  // сколько после смены хода сервер принимает голосовой «банк»
+const VOICE_WINDOW_MS = 8000;  // оставлено для совместимости экспорта; в voiceBank больше не используется
 const EMOJIS = ['🦊', '🐼', '🐸', '🦁', '🐯', '🐵', '🐧', '🦄', '🐙', '🦖', '🐶', '🐱', '🐰', '🐨',
   '🦉', '🐝', '🐢', '🐳', '🦔', '🐷', '🐻', '🦈', '🎅', '🤖', '👽', '🐺', '🦆', '🐮'];
 
@@ -147,12 +147,12 @@ function createGame(initial, now = () => Date.now()) {
       need(s.chain > 0, 'В цепочке пока пусто');
       snapshot(); doBank('button');
     },
-    // «банк», сказанный вслух: принимается только в первые секунды после смены хода
+    // «банк», сказанный вслух: принимается, пока ведущий не начал читать вопрос.
+    // Окно закрывает клиент через Voice.analyze (closed: true) — по словам, а не по секундомеру.
     voiceBank(a) {
       need(s.phase === 'round' && !s.paused, 'Нет активного раунда');
       need(a.seq === s.turnSeq, 'Ход уже сменился');
       need(s.voiceSeq !== s.turnSeq, 'На этом ходу уже банковали');
-      need(now() - s.turnAt <= VOICE_WINDOW_MS, 'Поздно: вопрос уже начался');
       need(s.chain > 0, 'В цепочке пока пусто');
       snapshot(); s.voiceSeq = s.turnSeq; s.voiceN++; s.voicePhrase = String(a.phrase || '').slice(0, 80); doBank('voice');
     },

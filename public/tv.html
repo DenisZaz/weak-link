@@ -41,14 +41,14 @@ setInterval(() => {      // тиканье в последние 10 секунд
 }, 100);
 
 /* ---------- Голосовой «банк» ----------
-   Слушаем микрофон ноутбука. После смены хода есть окно в несколько секунд:
-   если в нём прозвучало «банк» (отдельно или сразу после имени игрока),
-   отправляем серверу команду. Сервер сам проверяет окно, номер хода и что цепочка не пуста. */
+   Слушаем микрофон ноутбука. После смены хода игрок (или ведущий за него)
+   может сказать «банк». Окно закрывается не по таймеру, а по словам:
+   как только в речи появляются «посторонние» слова (ведущий начал читать
+   вопрос), Voice.analyze возвращает closed:true и окно закрывается. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const WINDOW_MS = 7000;
 const PIN = new URLSearchParams(location.search).get('pin') || '';
 let rec = null, micWanted = false, retryMs = 300;
-let latestText = {}, base = {}, winSeq = null, winOpen = 0, winClosed = false, firedSeq = null, heard = '';
+let latestText = {}, base = {}, winSeq = null, winClosed = false, firedSeq = null, heard = '';
 
 function setMic(text, cls = '') { $('#mic').textContent = text; $('#mic').className = cls; }
 function startMic() {
@@ -72,7 +72,7 @@ function spawn() {
 function turnName() { const p = state && state.players.find(p => p.id === state.turn); return p ? p.name : ''; }
 function canFire() {
   return state && state.phase === 'round' && !state.paused && state.chain > 0 &&
-    winSeq === state.turnSeq && !winClosed && firedSeq !== winSeq && Date.now() - winOpen <= WINDOW_MS;
+    winSeq === state.turnSeq && !winClosed && firedSeq !== winSeq;
 }
 // слова, сказанные с момента смены хода (то, что звучало раньше, отрезаем)
 function windowTokens() {
@@ -102,7 +102,7 @@ function onResult(e) {
 }
 function trackWindow(s) {      // при каждой смене хода открываем новое окно
   if (s.phase === 'round' && !s.paused && s.turnSeq !== winSeq) {
-    winSeq = s.turnSeq; winOpen = Date.now(); winClosed = false;
+    winSeq = s.turnSeq; winClosed = false;
     base = {}; for (const i in latestText) base[i] = Voice.tokens(latestText[i]).length;
   }
 }
