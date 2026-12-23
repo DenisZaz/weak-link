@@ -184,6 +184,8 @@ function render(s) {
     const qr = qrcode(0, 'M'); qr.addData(s.url); qr.make();
     h = `<h1 class="brand"><span class="linkmark" aria-hidden="true"></span>Слабое <em>звено</em></h1>
       <div class="lobby">
+        <section><div id="qr">${qr.createSvgTag({ scalable: true, margin: 8 })}</div>
+        </section>
         <section><div class="prompt">В игре <small>${s.players.length} / ${s.roster.length}</small></div>
         <div class="roster">${s.roster.map(n => {
           const p = s.players.find(x => x.name === n);
