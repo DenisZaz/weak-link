@@ -1,28 +1,62 @@
 *{box-sizing:border-box;margin:0;padding:0}
-body{font:16px/1.35 system-ui,'Segoe UI',Roboto,sans-serif;background:radial-gradient(circle at 50% 0,#14285c,#050914 70%) fixed;color:#eef3ff;min-height:100vh}
-h1,h2,h3{letter-spacing:.04em;text-transform:uppercase}
-.gold{color:#ffd15c}.dim{color:#8d9bc4}.red{color:#ff5b6e}.green{color:#4ee08a}
-button,input{font:inherit;border-radius:12px;border:1px solid #3a4d8f;padding:14px 16px;background:#17234a;color:#fff;width:100%}
-button{cursor:pointer;font-weight:700}
-button:active{transform:scale(.98)}button:disabled{opacity:.35}
-.ok{background:#12773f;border-color:#2bc36d}.no{background:#97202f;border-color:#e0495b}
-.bank{background:#8a6400;border-color:#ffd15c}.sel{outline:3px solid #ffd15c}
-.wrap{max-width:520px;margin:0 auto;padding:16px;display:grid;gap:12px}
-.card{background:#0d1736cc;border:1px solid #2a3970;border-radius:16px;padding:16px}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.center{text-align:center}
-.toast{position:fixed;left:12px;right:12px;bottom:12px;background:#97202f;padding:12px;border-radius:12px;text-align:center}
-.hide{display:none!important}
-.toast.ok{background:#12773f}
-.emojis{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.emojis button{padding:6px 0;font-size:26px;line-height:1.2;text-align:center}
-.emojis button:disabled{opacity:.15}
-a.btn{display:block;text-align:center;text-decoration:none;color:#fff;border-radius:12px;border:1px solid #3a4d8f;padding:14px 16px;background:#17234a;font-weight:700}
-
-.team-blue{border:2px solid #6d9cff!important;background:#152b58!important}
-.team-red{border:2px solid #ff6678!important;background:#401d35!important}
-.team-blue.turn,.team-red.turn{outline:3px solid #ffd15c}
-.roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.roster button{min-height:60px;padding:8px}
-.team-picker{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;margin-top:8px}
-.team-picker select{font:inherit;background:#17234a;color:#fff;border:1px solid #3a4d8f;border-radius:8px;padding:8px;width:100%}
+:root{color-scheme:dark;--lime:#c0ff49;--muted:#b6b4d2;--edge:#ffffff21;--ink:#131226}
+body{min-height:100vh;color:#fbfaff;font:16px/1.35 "Segoe UI",system-ui,sans-serif;
+ background:radial-gradient(ellipse at 50% -12%,#5936ac70,transparent 58%),radial-gradient(ellipse at 100% 100%,#50259c40,transparent 50%),#0e0c20;background-attachment:fixed}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(#ffffff15 1px,transparent 1.4px) 0 0/19px 19px;mask-image:linear-gradient(130deg,black,transparent 55%,black)}
+h1,h2,h3,.clock,.team-money{font-weight:850;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.brand,.console{display:flex;align-items:center;justify-content:center;gap:.22em;text-transform:uppercase;font-weight:950;letter-spacing:-.055em;font-style:italic;line-height:1.15}
+.brand em,.gold,.sel i,.present i{color:var(--lime)}
+.linkmark{font-size:inherit;position:relative;display:inline-block;width:1.22em;height:.85em;transform:rotate(-40deg);margin-right:.16em;vertical-align:middle}
+.linkmark:before,.linkmark:after{content:"";position:absolute;top:.15em;left:0;width:.52em;height:.28em;border:.13em solid var(--lime);border-radius:1em}
+.linkmark:after{left:auto;right:0;border-color:#fff}
+.dim{color:var(--muted)}.red{color:#ff718a}.green{color:#62f2b5}
+.wrap{max-width:530px;margin:auto;padding:16px;display:grid;gap:12px}
+.player .brand{font-size:clamp(23px,7.6vw,36px);margin:2vh 0}
+.card,.lobby section{background:linear-gradient(130deg,#252040f7,#19172efa);border:1px solid var(--edge);border-radius:20px;padding:16px;box-shadow:0 12px 38px #05021435,inset 0 1px #ffffff08}
+.player #app,.host .card{display:grid;gap:8px}
+.row,.roster,.team-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:center}
+.center{text-align:center}.hide{display:none!important}
+button,input,select,a.btn,.seat{font:inherit;border-radius:13px;border:1px solid var(--edge);padding:13px 10px;background:#302b50;color:white;width:100%;min-width:0}
+button,a.btn,.seat{cursor:pointer;font-weight:700;transition:background .16s,transform .15s,border-color .16s;touch-action:manipulation}
+a.btn{display:block;text-align:center;text-decoration:none}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.42;cursor:default}
+@media(hover:hover){button:hover:enabled,a.btn:hover{filter:brightness(1.16);border-color:#b09eff;transform:translateY(-1px)}}
+:focus-visible{outline:3px solid #c5a6ff;outline-offset:2px}
+.ok{background:#45e1ab;color:#062e23}.no{background:#fe647e;color:#2a0411}
+.bank,[data-act=start],[data-act=go]{background:var(--lime);color:var(--ink);font-weight:850;box-shadow:inset 0 -3px #16240224}
+.bank:enabled{box-shadow:0 5px 25px #c0ff491f,inset 0 -3px #16240224}
+.prompt{display:flex;justify-content:space-between;font-size:1.12em;font-weight:750;align-items:center}
+.prompt small,.round-tag{color:#ded3ff;background:#9676ff26;padding:.33em .85em;border-radius:999px;font-size:.73em;letter-spacing:.03em}
+.roster button,.seat{display:flex;gap:.52em;align-items:center;padding:.65em;font-size:1.04em}
+.badge{display:grid;place-items:center;width:1.9em;height:1.9em;background:#b9a2ff;border-radius:40%;font-weight:900;color:#18152a;flex:none}
+.roster>:nth-child(2) .badge{background:#ff91ad}.roster>:nth-child(3) .badge{background:#82c4ff}
+.roster>:nth-child(4) .badge{background:#ffd079}.roster>:nth-child(5) .badge{background:#59e8c1}.roster>:nth-child(6) .badge{background:#ff9d73}
+.roster i{margin-left:auto;font-style:normal}
+.emojis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.emojis button{padding:0;font-size:clamp(20px,6.6vw,30px);aspect-ratio:1;line-height:1;border-radius:30%;background:#ffffff09;border-color:transparent}
+.emojis button:disabled{opacity:.18}
+button.sel,.emojis button.sel,.present{border-color:var(--lime);background:#c0ff4914;box-shadow:inset 0 0 0 1px var(--lime)}
+#joinBtn{margin-top:4px;font-size:18px}
+.console{font-size:23px;margin:6px 0}
+.host [data-act=answer],.host [data-act=duelAnswer],.host .bank{font-size:18px;min-height:56px}
+.host [data-act=addPlayer]{justify-content:center}
+.host [data-act=removePlayer],.host [data-act=endRound],.host [data-act=wipe]{background:transparent;color:#ff9aaa}
+.host [data-act=removePlayer]{padding:7px}
+.host .answer{background:#4de0b317;padding:10px;border-radius:10px}
+.host .card h2{line-height:1.15;font-size:1.35rem}
+.host .card p+p{border-top:1px solid var(--edge);padding-top:7px}
+.host .card p b+.dim{display:block;font-size:.88em}
+summary{cursor:pointer}
+.toast{position:fixed;left:12px;right:12px;bottom:12px;background:#97202f;padding:12px;border-radius:12px;text-align:center;z-index:10}
+.toast.ok{background:#12773f;color:white}
+.team-blue{--accent:#70bcff;--wash:#18346a}
+.team-red{--accent:#ff738b;--wash:#591c41}
+.team-blue,.team-red{background:linear-gradient(155deg,var(--wash),#18152d);border:1px solid var(--accent);border-radius:15px;padding:8px}
+.team-picker select{padding:8px}
+.team-picker select:has([value=blue]:checked){background:#193465}
+.team-picker select:has([value=red]:checked){background:#601e3a}
+.row .card{align-self:stretch}.row .dim{font-size:.87em}
+@media(max-width:380px){.wrap{padding:10px}.card{padding:11px}.roster button{font-size:14px;gap:5px}.emojis{gap:3px}}
+@media(max-height:750px){.host{gap:7px;padding:10px}.host .card{padding:9px}.host button{padding:10px 6px}.player .brand{margin:5px 0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

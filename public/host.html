@@ -1,24 +1,15 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ведущий</title><link rel="stylesheet" href="/common.css"></head><body>
-<div class="wrap" id="app"></div>
+<div class="wrap host" id="app"></div>
 <script src="/common.js"></script><script>
-let pin = ''; try { pin = sessionStorage.getItem('pin') || ''; } catch {}
 let lastVoiceN = null;
-const act = (type, extra = {}) => api({ type, pin, ...extra });
+const act = (type, extra = {}) => api({ type, ...extra });
 const btn = (label, type, cls = '', extra = {}, off = false) =>
   `<button class="${cls}" data-act="${type}" data-x='${JSON.stringify(extra)}' ${off ? 'disabled' : ''}>${label}</button>`;
 
-async function login() {
-  const ok = await fetch('/api', { method: 'POST', body: JSON.stringify({ type: 'checkPin', pin }) }).then(r => r.ok);
-  if (ok) return connect('role=host&pin=' + pin, render);
-  $('#app').innerHTML = `<form class="card" style="display:grid;gap:12px"><h3>PIN ведущего</h3>
-    <input id="pin" inputmode="numeric" placeholder="из окна сервера"><button>Войти</button></form>`;
-  $('form').onsubmit = e => { e.preventDefault(); pin = $('#pin').value.trim();
-    try { sessionStorage.setItem('pin', pin); } catch {} login(); };
-}
 const card = x => `<div class="card">${x}</div>`;
-const qa = s => card(`<p class="dim">Вопрос для: <b class="gold">${esc(nameOf(s.phase === 'duel' ? s.duel.turn : s.turn))}</b></p>
-  <h2 style="text-transform:none;margin:8px 0">${esc(s.q.q)}</h2><p class="green">Ответ: <b>${esc(s.q.a)}</b></p>`);
+const qa = s => card(`<p class="dim">Отвечает <b class="gold">${esc(nameOf(s.phase === 'duel' ? s.duel.turn : s.turn))}</b></p>
+  <h2 style="text-transform:none;margin:8px 0">${esc(s.q.q)}</h2><p class="green answer">Ответ · <b>${esc(s.q.a)}</b></p>`);
 const stats = s => card(s.players.map(p =>
   `<p>${p.id === s.stronger ? '💪 ' : p.id === s.weaker ? '🪫 ' : ''}<b>${p.emoji} ${esc(p.name)}</b>
    <span class="dim">раунд: верно ${p.right}, ошибок ${p.wrong}, в банк ${money(p.banked)}<br>Вся игра: ${p.totalRight} верно, ${p.totalWrong} ошибок, ${money(p.totalBanked)} в банк</span></p>`).join(''));
@@ -27,12 +18,12 @@ function render(s) {
   if (lastVoiceN !== null && s.voiceN > lastVoiceN) toast('🎤 Банк по голосу: ' + nameOf(s.turn) + (s.voicePhrase ? ' · услышано «' + s.voicePhrase + '»' : ''), true);
   lastVoiceN = s.voiceN;
   const act2 = s.players.filter(p => p.active);
-  let h = `<p class="center dim">Раунд ${s.round || '—'}${s.isFinal ? ' (финальный, банк ×3)' : ''} · общий банк ${money(s.total)}</p>`;
+  let h = `<header class="console"><span class="linkmark"></span>Пульт ведущего</header>` + (s.round ? `<p class="center dim">Раунд ${s.round}${s.isFinal ? ' (финальный, банк ×3)' : ''} · общий банк ${money(s.total)}</p>` : '');
   if (s.phase === 'lobby') {
-    h += card(`<h3>Игроки: ${s.players.length}</h3>` + s.players.map(p =>
+    h += card(`<h3>В игре · ${s.players.length} / ${s.roster.length}</h3>` + s.players.map(p =>
         `<div class="row" style="margin-top:8px;align-items:center"><b>${p.emoji} ${esc(p.name)}</b>${btn('Убрать', 'removePlayer', '', { id: p.id })}</div>`).join('')) +
-      card('<h3>Добавить без телефона</h3>' + s.roster.filter(n => !s.players.some(p => p.name === n))
-        .map(n => btn(esc(n), 'addPlayer', '', { name: n })).join('')) +
+      (s.players.length < s.roster.length ? card('<h3>Добавить без телефона</h3><div class="roster">' + s.roster.filter(n => !s.players.some(p => p.name === n))
+        .map(n => btn(esc(n), 'addPlayer', '', { name: n })).join('') + '</div>') : '') +
       btn('Начать игру', 'start', 'ok', {}, s.players.length !== s.roster.length) + btn('Очистить список', 'wipe') +
       `<a class="btn" href="/questions" target="_blank">✏️ Редактор вопросов (сейчас ${s.qCount})</a>`;
   } else if (s.phase === 'ready') {
@@ -81,6 +72,6 @@ function render(s) {
     sel.onchange = () => act('assignTeam', { id: sel.dataset.teamPlayer, team: sel.value });
   });
 }
-login();
+connect('role=host', render);
 </script></body></html>
 
