@@ -60,3 +60,30 @@ summary{cursor:pointer}
 @media(max-width:380px){.wrap{padding:10px}.card{padding:11px}.roster button{font-size:14px;gap:5px}.emojis{gap:3px}}
 @media(max-height:750px){.host{gap:7px;padding:10px}.host .card{padding:9px}.host button{padding:10px 6px}.player .brand{margin:5px 0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Карточки тем */
+.ballot{text-align:center;display:grid;gap:10px;width:100%}
+.tickets{display:grid;gap:9px}
+.ticket{--paint:#bc9aff;display:flex;align-items:center;gap:.75em;padding:.6em .8em;border-radius:15px;
+ background:linear-gradient(115deg,#ffffff10,transparent),#16132e;border:1px solid var(--paint);text-align:left;overflow-wrap:anywhere}
+.ticket:nth-child(2){--paint:#ff9482}.ticket:nth-child(3){--paint:#54e6de}
+.ticket small,.ticket strong{color:var(--paint);font-variant-numeric:tabular-nums}
+.ticket strong{margin-left:auto;white-space:nowrap}.ticket span{font-size:1.75em}
+.meter{height:6px;border-radius:99px;background:#ffffff20;overflow:hidden}
+.meter div{height:100%;background:var(--lime)}
+.wall{width:min(88vw,150vh);gap:1.6vh;justify-items:center}
+.wall .tickets{width:100%;display:flex;justify-content:center;gap:2vw}
+.wall .ticket{flex:1;max-width:28vw;position:relative;display:grid;grid-template-rows:auto 1fr auto auto;justify-items:center;text-align:center;gap:.3em;
+ padding:2vh;min-height:36vh;border-radius:3vh;font-size:min(3.6vh,2.4vw);line-height:1.1;
+ background:radial-gradient(ellipse at 50% 150%,var(--paint),transparent 65%),#211c40;box-shadow:0 2vh 6vh #0004}
+.wall .ticket small{justify-self:start;font-size:.65em;letter-spacing:.1em}
+.wall .ticket span{align-self:center;font-size:min(12vh,8vw);filter:drop-shadow(0 .08em .06em #0005)}
+.wall .ticket strong{margin:auto;font-size:.75em;background:#110e22;border-radius:99px;padding:.3em .7em}
+.wall .ticket strong:empty{visibility:hidden}.wall .meter{width:36vw}
+.ticket.picked,.ticket.won{--paint:var(--lime);border-color:var(--lime);box-shadow:0 0 0 2px var(--lime),0 0 30px #c0ff4928}
+.revealed .ticket:not(.won){opacity:.56;transform:scale(.94)}
+.wall .won{animation:winCard .75s cubic-bezier(.15,.8,.25,1.3)}
+@keyframes winCard{0%{transform:rotateY(90deg) scale(.7)}100%{transform:none}}
+.wall.revealed .ticket{min-height:24vh;font-size:min(3vh,2vw)}
+.wall.revealed .ticket span{font-size:6vh}
+.topic-name{color:var(--lime);text-align:center;overflow-wrap:anywhere;font-weight:800}

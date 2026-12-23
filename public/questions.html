@@ -16,6 +16,7 @@ details textarea{font:inherit;border-radius:12px;border:1px solid #484168;paddin
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
       <h2 class="gold"><span class="linkmark"></span> Вопросы · <span id="count">…</span></h2><span id="state" class="dim"></span>
     </div>
+    <select id="topics" aria-label="Тема"></select><datalist id="names"></datalist>
     <input id="search" type="search" placeholder="Поиск по вопросам и ответам">
     <div class="tools">
       <button id="add">＋ Новый вопрос</button>
@@ -25,7 +26,7 @@ details textarea{font:inherit;border-radius:12px;border:1px solid #484168;paddin
     </div>
   </div>
   <details class="card"><summary class="gold">Вставить списком</summary>
-    <p class="dim">По одной строке: вопрос | ответ. Удобно вставлять из заметок или таблицы.</p>
+    <p class="dim">Тема | вопрос | ответ. Если указать только вопрос и ответ, применится выбранная тема.</p>
     <textarea id="bulk" placeholder="Кто из нас дважды терял паспорт? | Костя"></textarea>
     <button id="import">Добавить из текста</button>
   </details>
@@ -34,7 +35,8 @@ details textarea{font:inherit;border-radius:12px;border:1px solid #484168;paddin
 </div>
 <script src="/common.js"></script><script>
 let list = [], trash = [], dirty = false, filter = '';
-const MAX_ROWS = 300;
+const MAX_ROWS = 3000;
+$('#topics').onchange = () => draw();
 
 async function post(body) {
   const r = await fetch('/api', { method: 'POST', body: JSON.stringify(body) });
@@ -51,12 +53,19 @@ async function init() {
 }
 
 function draw() {
+  const names = [...new Set(list.map(x => x.topic))].sort();
+  const topic = names.includes($('#topics').value) ? $('#topics').value : '';
+  $('#names').innerHTML = names.map(t => `<option value="${esc(t)}"></option>`).join('');
+  $('#topics').innerHTML = '<option value="">Все темы</option>' + names.map(t =>
+    `<option value="${esc(t)}">${esc(t)} · ${list.filter(x => x.topic === t).length}</option>`).join('');
+  $('#topics').value = topic;
   const f = filter.trim().toLowerCase();
   const rows = list.map((it, i) => ({ it, i }))
+    .filter(({ it }) => !topic || it.topic === topic)
     .filter(({ it }) => !f || it.q.toLowerCase().includes(f) || it.a.toLowerCase().includes(f));
   $('#list').innerHTML = rows.slice(0, MAX_ROWS).map(({ it, i }) =>
     `<div class="q card" data-i="${i}"><span class="n dim">${i + 1}</span>
-      <textarea class="tq" rows="2" placeholder="Вопрос">${esc(it.q)}</textarea>
+      <div><input class="topic" list="names" maxlength="36" placeholder="Тема" value="${esc(it.topic)}"><textarea class="tq" rows="2" placeholder="Вопрос">${esc(it.q)}</textarea></div>
       <input class="ta" value="${esc(it.a)}" placeholder="Ответ" maxlength="100">
       <button class="x no" title="Удалить">✕</button></div>`).join('')
     + (rows.length > MAX_ROWS ? `<p class="dim center">Показано ${MAX_ROWS} из ${rows.length}. Уточните поиск.</p>` : '')
@@ -69,7 +78,7 @@ function draw() {
 $('#list').addEventListener('input', e => {       // без перерисовки, чтобы не терять курсор
   const row = e.target.closest('.q'); if (!row) return;
   const it = list[+row.dataset.i];
-  if (e.target.classList.contains('tq')) it.q = e.target.value; else if (e.target.classList.contains('ta')) it.a = e.target.value;
+  if (e.target.classList.contains('topic')) it.topic = e.target.value; else if (e.target.classList.contains('tq')) it.q = e.target.value; else if (e.target.classList.contains('ta')) it.a = e.target.value;
   row.classList.remove('bad'); setDirty(true);
 });
 $('#list').addEventListener('click', e => {
@@ -80,19 +89,22 @@ $('#list').addEventListener('click', e => {
 $('#search').oninput = e => { filter = e.target.value; draw(); };
 $('#add').onclick = () => {
   filter = ''; $('#search').value = '';
-  list.unshift({ q: '', a: '' }); setDirty(true); draw();
+  list.unshift({ topic: $('#topics').value || 'Микс', q: '', a: '' }); setDirty(true); draw();
   window.scrollTo({ top: 0 }); $('#list .tq').focus();
 };
 $('#restore').onclick = () => { list.unshift(trash.pop()); setDirty(true); draw(); };
 $('#import').onclick = () => {
-  const add = $('#bulk').value.split(/\r?\n/).filter(l => l.includes('|')).map(l => {
-    const i = l.lastIndexOf('|'); return { q: l.slice(0, i).trim(), a: l.slice(i + 1).trim() };
+  const add = $('#bulk').value.split(/\r?\n/).filter(l => !l.startsWith('#') && l.includes('|')).map(l => {
+    const fields = l.split('|').map(v => v.trim());
+    const a = fields.pop();
+    const topic = fields.length > 1 ? fields.shift() : $('#topics').value || 'Микс';
+    return { topic, q: fields.join(' '), a };
   }).filter(x => x.q && x.a);
   if (!add.length) return toast('Не нашёл строк вида «вопрос | ответ»');
-  list.unshift(...add); $('#bulk').value = ''; setDirty(true); draw(); toast('Добавлено: ' + add.length, true);
+  $('#topics').value = ''; $('#search').value = filter = ''; list.unshift(...add); $('#bulk').value = ''; setDirty(true); draw(); toast('Добавлено: ' + add.length, true);
 };
 $('#download').onclick = () => {
-  const text = list.filter(x => x.q && x.a).map(x => `${x.q} | ${x.a.replace(/\|/g, '/')}`).join('\n') + '\n';
+  const text = list.filter(x => x.q && x.a).map(x => `${x.topic} | ${x.q} | ${x.a.replace(/\|/g, '/')}`).join('\n') + '\n';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); a.download = 'questions.txt'; a.click();
 };
@@ -105,7 +117,7 @@ $('#save').onclick = async () => {
   if (bad) return toast('Заполните и вопрос, и ответ (или удалите строку)');
   try {
     const d = await post({ type: 'questionsSave', list });
-    list = list.filter(x => x.q.trim() && x.a.trim()); setDirty(false); draw();
+    list = (await post({ type: 'questionsGet' })).questions; setDirty(false); draw();
     toast('Сохранено, вопросов: ' + d.count, true);
   } catch (e) { toast(e.message); }
 };

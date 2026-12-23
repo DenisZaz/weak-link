@@ -4,3 +4,6 @@ questions.local.bak.txt
 questions.local.txt.tmp
 node_modules/
 *.log
+
+questions.themes.local*.txt*
+save.json.tmp

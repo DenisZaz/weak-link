@@ -44,3 +44,28 @@ const teamBanks = s => '<div class="row">' + ['blue', 'red'].map(t => {
   return '<div class="card team-' + t + ' center"><b>' + teamLabel(t) + '</b><h2>' + money(b.bank) +
     '</h2><p class="dim">Цепочка: ' + money(b.chain ? s.CHAIN[b.chain - 1] : 0) + '</p></div>';
 }).join('') + '</div>';
+
+const topicArt = new Map([
+  ['Кино за минуту','🍿'], ['Звучит знакомо','🎧'], ['На перекус','🍕'],
+  ['Где я?','🌍'], ['Дикие соседи','🐾'], ['Вечно онлайн','🕹️'],
+  ['На языке','💬'], ['Включи логику','🧩'], ['Вне игры','🏅']
+]);
+const topicLabel = t => (topicArt.get(t) || '🎲') + ' ' + esc(t);
+function topicCards(s, role) {
+  const tv = role === 'tv';
+  const n = s.players.filter(p => p.active).length;
+  const title = s.topic ? (s.draw ? 'Выбор жребия' : 'Тема раунда') : 'За что играем?';
+  const cards = s.options.map((t, i) => {
+    const mine = s.myChoice === i;
+    const clickable = !s.topic && (role === 'player' || (role === 'host' && !s.voted));
+    const tag = clickable ? 'button' : 'div';
+    const mark = s.topic ? (s.voted ? s.counts[i] + ' из ' + s.voted : '') : mine ? '✓' : '';
+    return `<${tag} class="ticket ${s.topic === t ? 'won' : mine && !s.topic ? 'picked' : ''}"
+      ${clickable ? 'data-topic="' + i + '" aria-pressed="' + mine + '"' : ''}>
+      <small>0${i + 1}</small><span>${topicArt.get(t) || '🎲'}</span><b>${esc(t)}</b><strong>${mark}</strong></${tag}>`;
+  }).join('');
+  return `<section class="ballot ${tv ? 'wall' : 'card'} ${s.topic ? 'revealed' : ''}">
+    <h2>${title}</h2><div class="tickets">${cards}</div>
+    ${s.topic ? '' : `<div class="meter"><div style="width:${100*s.voted/n}%"></div></div>
+    <p>Проголосовали · ${s.voted} / ${n}</p><p class="dim">${tv ? 'Выберите тему на телефоне' : role === 'player' ? 'Голос можно менять до раскрытия' : s.voted ? 'При равенстве голосов решит жребий' : 'Жди голосов или выбери карточку сам'}</p>`}</section>`;
+}
