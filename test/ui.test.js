@@ -46,3 +46,53 @@ let rounds=0;while(v().phase==='ready'){
  rounds++;
 }
 assert.equal(rounds,5);assert.equal(v().phase,'winner');console.log('All three client renderers exercised over five rounds, elimination and final duel; no JS exceptions.');
+
+require('node:test')('topic gallery, search, edit, import, undo, restore one topic and save', async () => {
+  const elements = new Map();
+  function find(key) {
+    if (!elements.has(key)) elements.set(key, {value:'',showModal(){},close(){},focus(){}});
+    return elements.get(key);
+  }
+  let saved;
+  const starter = [{topic:'Кино',q:'Кто?',a:'Ёжик'}, {topic:'Еда',q:'Что?',a:'Сыр'}];
+  const ctx = vm.createContext({
+    document:{querySelector:find,createElement:()=>({}),body:{appendChild(){}}},
+    window:{scrollTo(){},addEventListener(){}},confirm:()=>true,setTimeout(){},setInterval(){},
+    async fetch(url,{body}) {
+      const {type,list} = JSON.parse(body);
+      if (type==='questionsSave') saved=list;
+      return {ok:true,json:async()=>({questions:list||starter})};
+    }
+  });
+  vm.runInContext(fs.readFileSync('public/common.js','utf8'),ctx);
+  vm.runInContext(fs.readFileSync('public/questions.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1],ctx);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(find('#gallery').innerHTML.match(/data-open/g).length,2);
+  find('#search').value='ежик';
+  find('#search').oninput();
+  assert.doesNotMatch(find('#gallery').innerHTML,/Еда/);
+  const event = dataset=>({target:{closest:()=>({dataset})}});
+  find('#gallery').onclick(event({open:'0',clear:'false'}));
+  assert.match(find('#rows').innerHTML,/Кто\?<strong>Ёжик/);
+  find('#rows').onclick(event({edit:'0'}));
+  find('#answer').value='<Кот>';
+  const apply=()=>find('#edit').onsubmit({preventDefault(){}});
+  apply();
+  assert.match(find('#rows').innerHTML,/&lt;Кот&gt;/);
+  find('#bulk').onclick();
+  find('#lines').value='Где? | Дома';
+  apply();
+  assert.match(find('#rows').innerHTML,/Дома/);
+  find('#undo').onclick();
+  assert.doesNotMatch(find('#rows').innerHTML,/Дома/);
+  find('#back').onclick();
+  find('#gallery').onclick(event({open:'1',clear:'true'}));
+  find('#new').onclick();
+  find('#question').value='Как?';
+  find('#answer').value='Вкусно';
+  apply();
+  await find('#defaults').onclick();
+  await find('#save').onclick();
+  assert.deepEqual(saved,[starter[1],{...starter[0],a:'<Кот>'}]);
+  assert.equal(find('#savebar').hidden,true);
+});
