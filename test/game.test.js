@@ -101,3 +101,62 @@ test('save and load team state',()=>{
   assert.deepEqual(copy.view('host').teams,v().teams);
   assert.equal(copy.view('host').paused,true);
 });
+
+const bank = require('node:fs').readFileSync('questions.txt','utf8').trim().split(/\r?\n/)
+  .filter(line => line && !line.startsWith('#')).map(line => {
+    const [topic, q, a] = line.split(' | ');
+    return { topic, q, a };
+  });
+function themedGame() {
+  const g = createGame(bank, () => 1000);
+  ROSTER.forEach((name, i) => g.addPlayer('p'+i, name, EMOJIS[i]));
+  g.host.start();
+  return g;
+}
+test('starter bank: complete, unique, nine balanced topics', () => {
+  const groups = new Set(bank.map(x => x.topic));
+  assert.equal(groups.size,9);
+  for (const t of groups) assert.equal(bank.filter(x=>x.topic===t).length,36);
+  assert.equal(new Set(bank.map(x=>x.q.toLowerCase())).size,bank.length);
+  assert(bank.every(x=>x.a && x.topic && x.q.endsWith('?') && x.a.length<=100 && x.q.length<=300));
+});
+test('private ballot, changed vote, restore, reveal, no repeats, next offer', () => {
+  const g=themedGame(), h=g.host, v=()=>g.view('host');
+  assert.equal(v().options.length,3);
+  assert.throws(()=>h.go(),/тему/);
+  assert.throws(()=>g.vote('stranger',1));
+  assert.throws(()=>g.vote('p0',3));
+  g.vote('p0',2); g.vote('p0',0); g.vote('p1',0); g.vote('p2',1);
+  assert.equal(v().voted,3);
+  assert.deepEqual(g.view('tv').counts,[]);
+  assert.equal(g.view('player','p0').myChoice,0);
+  assert.equal(g.view('player','p4').myChoice,undefined);
+  assert.throws(()=>h.revealTopic({index:2}));
+  const saved=JSON.parse(JSON.stringify(g.dump()));
+  g.load(saved);
+  h.revealTopic();
+  const t=v().topic;
+  assert.equal(t,v().options[0]);
+  assert.deepEqual(v().counts,[2,1,0]);
+  assert.throws(()=>g.vote('p3',1));
+  h.go();
+  const got=new Set();
+  for(let i=0;i<36;i++){
+    assert.equal(v().q.topic,t);
+    got.add(v().q.q);
+    h.answer({ok:false});
+  }
+  assert.equal(got.size,36);
+  h.endRound();h.chooseWinner({team:'blue'});h.openVoting();
+  const removed=v().eligible[0];
+  h.eliminate({id:removed});h.nextRound();
+  assert.throws(()=>g.vote(removed,1));
+  assert(!v().options.includes(t));
+  h.revealTopic({index:2});assert.equal(v().topic,v().options[2]);
+});
+test('tie draw limited to leaders, no-phone random fallback',()=>{
+  const g=themedGame();
+  g.vote('p0',1);g.vote('p1',2);g.host.revealTopic();
+  const v=g.view('tv');assert(v.draw && v.options.slice(1).includes(v.topic));
+  const other=themedGame();other.host.revealTopic();assert(other.view('tv').topic);
+});

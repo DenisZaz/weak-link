@@ -55,10 +55,12 @@ function render(s) {
   let html = `<p class="center dim">Вы: <b>${me.emoji} ${esc(me.name)}</b>${me.team && me.active ? ' · ' + teamLabel(me.team) : ''}</p>`;
   if (s.phase !== 'lobby') html += `<p class="center dim">Личный счёт: ${me.totalRight} верно · ${me.totalWrong} ошибок · в банк ${money(me.totalBanked)}</p>`;
   const bankLine = `<div class="card center"><span class="dim">Общий банк</span><h1 class="gold">${money(s.total)}</h1></div>`;
+  if (s.phase === 'round' && s.topic) html += '<p class="topic-name">' + topicLabel(s.topic) + '</p>';
   if (s.phase === 'winner') html += msg(s.winner === pid ? '🏆 Вы победили!' : 'Победил(а) ' + esc(nameOf(s.winner))) + bankLine;
   else if (!me.active) html += msg('Вы — самое слабое звено', 'Прощайте! Можно болеть и комментировать.');
   else if (s.phase === 'lobby') html += msg('Вы в игре', 'Ждём остальных');
-  else if (s.phase === 'ready') html += msg(s.isFinal ? 'Финальный раунд' : 'Раунд ' + s.round, s.turn === pid ? 'Вы начинаете!' : 'Начинает ' + esc(nameOf(s.turn))) +
+  else if (s.phase === 'ready' && s.options.length && !s.topic) html += topicCards(s, 'player');
+  else if (s.phase === 'ready') html += (s.topic ? topicCards(s, 'player') : '') + msg(s.isFinal ? 'Финальный раунд' : 'Раунд ' + s.round, s.turn === pid ? 'Вы начинаете!' : 'Начинает ' + esc(nameOf(s.turn))) +
     (!s.isFinal ? teamBanks(s) + msg('Ваша команда: ' + teamLabel(me.team),
       s.players.filter(p => p.active && p.team === me.team && p.id !== pid).map(p => esc(p.name)).join(', ') || 'Вы один в команде') : '');
   else if (s.phase === 'round') html += `<div class="card center"><h1 class="clock"></h1></div>` +
@@ -73,6 +75,9 @@ function render(s) {
   else html += msg('Раунд окончен', s.isFinal ? '' : s.winningTeam ? teamLabel(s.winningTeam) + ' победили' : 'Ничья команд') +
     (!s.isFinal ? teamBanks(s) : '') + bankLine;
   $('#app').innerHTML = html;
+  document.querySelectorAll('[data-topic]').forEach(b => {
+    b.onclick = () => api({ type: 'topicVote', pid, index: Number(b.dataset.topic) });
+  });
 
 }
 start();

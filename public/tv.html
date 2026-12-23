@@ -174,7 +174,11 @@ function sounds(s) {
     void document.body.offsetWidth; document.body.classList.add('flash-' + s.last); }
 }
 function render(s) {
-  sounds(s); trackWindow(s);
+  if (s.phase === 'ready' && s.topic && prevKey !== 'topic:' + s.round) {
+    [440, 554, 659, 880].forEach((f,i) => beep(f,.28,'sine',i*.09));
+    prevKey = 'topic:' + s.round;
+  } else if (s.phase !== 'ready' || !s.topic) sounds(s);
+  trackWindow(s);
   let h = '';
   if (s.phase === 'lobby') {
     const qr = qrcode(0, 'M'); qr.addData(s.url); qr.make();
@@ -188,11 +192,14 @@ function render(s) {
           return `<div class="seat ${p ? 'present' : ''}"><span class="badge">${p?.emoji || esc(n[0])}</span>${esc(n)}<i>${p ? '✓' : ''}</i></div>`;
         }).join('')}</div></section>
       </div>`;
+  } else if (s.phase === 'ready' && s.options.length) {
+    h = `<div class="round-tag">Раунд ${s.round}</div>` + topicCards(s, 'tv');
+    if (s.topic) h += `<div class="team-summary">${teamPanel(s, 'blue')}${teamPanel(s, 'red')}</div><p>Начинает ${esc(nameOf(s.turn))}</p>`;
   } else if (s.phase === 'ready') {
     h = `<h1>${s.isFinal ? 'Финальный раунд · банк ×3' : 'Раунд ' + s.round}</h1><div class="huge clock"></div>
       <h2>Начинает ${esc(nameOf(s.turn))}</h2>${s.isFinal ? chips(s) : `<div class="team-summary">${teamPanel(s, "blue")}${teamPanel(s, "red")}</div>`}`;
   } else if (s.phase === 'round' && !s.isFinal) {
-    h = `<h3 class="round-tag">Раунд ${s.round}</h3><div class="team-stage">${teamPanel(s, 'blue', true)}<div class="team-middle">
+    h = `<h3 class="round-tag">Раунд ${s.round} · ${topicLabel(s.topic || 'Микс')}</h3><div class="team-stage">${teamPanel(s, 'blue', true)}<div class="team-middle">
       <div class="huge clock"></div><p class="dim">${s.paused ? 'ПАУЗА' : 'отвечает'}</p><h1 class="gold">${esc(nameOf(s.turn))}</h1>
       <h2>${teamName(teamOf(s.turn))}</h2><p class="dim">Можно подсказывать своим</p>
       <p>Общий банк: ${money(s.total)}</p></div>${teamPanel(s, 'red', true)}</div>`;

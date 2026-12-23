@@ -1,6 +1,6 @@
 const vm=require('node:vm');const fs=require('node:fs');const assert=require('node:assert/strict');
 const {createGame,ROSTER,EMOJIS}=require(process.cwd()+'/game.js');
-const q=Array.from({length:50},(_,i)=>({q:'Test'+i,a:'Answer'+i}));
+const q=Array.from({length:50},(_,i)=>({topic:'Topic'+i%9,q:'Test'+i,a:'Answer'+i}));
 function ui(file) {
  const els=new Map();
  function el(key){if(!els.has(key))els.set(key,{innerHTML:'',textContent:'',className:'',classList:{add(){},remove(){},toggle(){}},style:{},remove(){}});return els.get(key)}
@@ -23,6 +23,13 @@ ROSTER.forEach((name,i)=>g.addPlayer('p'+i,name,EMOJIS[i]));
 host(v());tv(g.view('tv'));player(pview('p0'),'p0');
 h.start();
 let rounds=0;while(v().phase==='ready'){
+ if(!v().isFinal){
+   assert(host(v()).includes('revealTopic'));
+   assert(tv(g.view('tv')).includes('ticket'));
+   assert(player(pview(v().turn),v().turn).includes('data-topic'));
+   g.vote(v().turn,0);h.revealTopic();
+   assert(tv(g.view('tv')).includes('won'));
+ } else assert.equal(v().topic,null);
  let a=host(v());assert(a.includes('Запустить таймер'));if(!v().isFinal)assert(a.includes('Распределите команды'));
  tv(g.view('tv'));g.view('tv').players.forEach(p=>player(pview(p.id),p.id));
  h.go();

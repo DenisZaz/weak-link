@@ -19,6 +19,7 @@ function render(s) {
   lastVoiceN = s.voiceN;
   const act2 = s.players.filter(p => p.active);
   let h = `<header class="console"><span class="linkmark"></span>Пульт ведущего</header>` + (s.round ? `<p class="center dim">Раунд ${s.round}${s.isFinal ? ' (финальный, банк ×3)' : ''} · общий банк ${money(s.total)}</p>` : '');
+  if (s.phase === 'round' && s.topic) h += '<p class="topic-name">' + topicLabel(s.topic) + '</p>';
   if (s.phase === 'lobby') {
     h += card(`<h3>В игре · ${s.players.length} / ${s.roster.length}</h3>` + s.players.map(p =>
         `<div class="row" style="margin-top:8px;align-items:center"><b>${p.emoji} ${esc(p.name)}</b>${btn('Убрать', 'removePlayer', '', { id: p.id })}</div>`).join('')) +
@@ -27,12 +28,15 @@ function render(s) {
       btn('Начать игру', 'start', 'ok', {}, s.players.length !== s.roster.length) + btn('Очистить список', 'wipe') +
       `<a class="btn" href="/questions" target="_blank">✏️ Редактор вопросов (сейчас ${s.qCount})</a>`;
   } else if (s.phase === 'ready') {
+    const voting = s.options.length && !s.topic;
+    if (s.options.length) h += topicCards(s, 'host');
+    if (voting) h += btn(s.voted ? 'Открыть результаты' : '🎲 Случайная тема', 'revealTopic', 'bank');
     h += card(`<h2>Раунд ${s.round}</h2><p>Начинает <b>${esc(nameOf(s.turn))}</b>. Время: <span class="clock"></span></p>`) +
       (!s.isFinal ? card(`<h3>Распределите команды</h3><div class="row"><b class="team-blue center">🔵 ${s.teamSizes.blue}</b><b class="team-red center">🔴 ${s.teamSizes.red}</b></div>` +
         act2.map(p => `<div class="team-picker"><b>${p.emoji} ${esc(p.name)}</b><select data-team-player="${p.id}">
           <option value="blue" ${p.team === 'blue' ? 'selected' : ''}>🔵 Синие</option><option value="red" ${p.team === 'red' ? 'selected' : ''}>🔴 Красные</option></select></div>`).join('') +
           '<p class="dim">Разница в числе игроков не больше одного. Подсказки внутри команды разрешены.</p>') : '') +
-      btn('▶ Запустить таймер', 'go', 'ok', {}, !s.isFinal && (Math.abs(s.teamSizes.blue - s.teamSizes.red) > 1 || !s.teamSizes.blue || !s.teamSizes.red));
+      (voting ? '' : btn('▶ Запустить таймер', 'go', 'ok', {}, !s.isFinal && (Math.abs(s.teamSizes.blue - s.teamSizes.red) > 1 || !s.teamSizes.blue || !s.teamSizes.red)));
   } else if (s.phase === 'round') {
     h += `<div class="center"><h1 class="clock"></h1><p>Цепочка: <b class="gold">${s.chain ? money(s.CHAIN[s.chain - 1]) : 0}</b> · банк ${money(s.bank)} из ${money(s.MAX)}</p>${!s.isFinal ? '<p>' + teamLabel(teamOf(s.turn)) + '</p>' : ''}</div>` + (!s.isFinal ? teamBanks(s) : '') + qa(s) +
       btn('БАНК', 'bank', 'bank', {}, !s.chain || s.paused) +
@@ -40,6 +44,9 @@ function render(s) {
        <div class="row">${btn(s.paused ? '▶ Продолжить' : '⏸ Пауза', 'pause')}${btn('↶ Отменить', 'undo', '', {}, !s.canUndo)}</div>` +
       btn('Закончить раунд досрочно', 'endRound') + '<details><summary>Личная статистика</summary>' + stats(s) + '</details>';
   } else if (s.phase === 'roundEnd') {
+    const voting = s.options.length && !s.topic;
+    if (s.options.length) h += topicCards(s, 'host');
+    if (voting) h += btn(s.voted ? 'Открыть результаты' : '🎲 Случайная тема', 'revealTopic', 'bank');
     h += card(`<h2>Раунд окончен</h2>${s.reason === 'max' ? '<p class="gold">🎉 Банк достиг максимума</p>' : ''}<p>Сумма банков раунда: <b class="gold">${money(s.bank)}</b></p>`) +
       (!s.isFinal ? teamBanks(s) + card(s.winningTeam ? '<h2>' + teamLabel(s.winningTeam) + ' победили</h2><p>Команда выбирает игрока из своих.</p>'
         : '<h2>Ничья</h2><p>Ведущий после обсуждения определяет победившую команду.</p>' +
@@ -62,6 +69,9 @@ function render(s) {
   }
   if (s.phase !== 'lobby') h += `<details class="dim"><summary>Сброс</summary>${btn('Новая игра с теми же', 'restart')}</details>`;
   $('#app').innerHTML = h;
+  document.querySelectorAll('[data-topic]').forEach(b => {
+    b.onclick = () => act('revealTopic', { index: Number(b.dataset.topic) });
+  });
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const type = b.dataset.act, extra = JSON.parse(b.dataset.x);
     if ((type === 'restart' || type === 'wipe' || type === 'endRound' || type === 'eliminate') && !confirm('Точно?')) return;

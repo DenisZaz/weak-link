@@ -10,16 +10,21 @@ const { createGame } = require('./game');
 const PORT = Number(process.env.PORT) || 3000;
 const SAVE = path.join(__dirname, 'save.json');
 // questions.txt: стартовый набор, лежит в репозитории.
-// questions.local.txt: ваши вопросы из редактора, git их не трогает и обновления их не затирают.
+// questions.themes.local.txt: ваши вопросы из редактора, git их не трогает и обновления их не затирают.
 const QDEFAULT = path.join(__dirname, 'questions.txt');
-const QFILE = path.join(__dirname, 'questions.local.txt');
-const QBAK = path.join(__dirname, 'questions.local.bak.txt');
+const QFILE = path.join(__dirname, 'questions.themes.local.txt');
+const QBAK = path.join(__dirname, 'questions.themes.local.bak.txt');
 
 function loadQuestions() {
   const list = fs.readFileSync(fs.existsSync(QFILE) ? QFILE : QDEFAULT, 'utf8')
     .replace(/^\uFEFF/, '').split(/\r?\n/)
     .filter(l => l.trim() && !l.startsWith('#') && l.includes('|'))
-    .map(l => { const i = l.lastIndexOf('|'); return { q: l.slice(0, i).trim(), a: l.slice(i + 1).trim() }; });
+    .map(line => {
+      const parts = line.split('|').map(v => v.trim());
+      const a = parts.pop();
+      const topic = parts.length > 1 ? parts.shift() : 'Микс';
+      return { topic, q: parts.join(' '), a };
+    });
   if (!list.length) throw new Error('В questions.txt нет вопросов');
   return list;
 }
@@ -33,7 +38,8 @@ function cleanQuestions(list) {
     const a = String((it && it.a) || '').replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
     if (!q && !a) continue;
     if (!q || !a) throw new Error('У каждого вопроса должны быть и вопрос, и ответ');
-    out.push({ q, a });
+    const topic = String(it.topic || '').replace(/[|#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 36) || 'Микс';
+    out.push({ topic, q: q.replace(/\|/g, ' '), a });
   }
   if (out.length < 5) throw new Error('Нужно минимум 5 вопросов');
   if (out.length > 3000) throw new Error('Слишком много вопросов');
@@ -41,10 +47,10 @@ function cleanQuestions(list) {
 }
 
 function saveQuestions(list) {
-  const head = '# Формат: вопрос | ответ. Одна строка на вопрос. Удобнее править на странице /questions\n';
+  const head = '# Формат: тема | вопрос | ответ. Одна строка на вопрос. Удобнее править на странице /questions\n';
   try { fs.copyFileSync(fs.existsSync(QFILE) ? QFILE : QDEFAULT, QBAK); } catch { /* копию сделать не вышло */ }
   const tmp = QFILE + '.tmp';
-  fs.writeFileSync(tmp, head + list.map(x => `${x.q} | ${x.a}`).join('\n') + '\n');
+  fs.writeFileSync(tmp, head + list.map(x => `${x.topic} | ${x.q} | ${x.a}`).join('\n') + '\n');
   fs.renameSync(tmp, QFILE);
 }
 
@@ -75,7 +81,13 @@ function send(c) {
 }
 function broadcast() {
   clients.forEach(send);
-  fs.writeFile(SAVE, JSON.stringify(game.dump()), () => {});
+  // Параллельные голоса не должны перезаписать более свежее состояние.
+  try {
+    fs.writeFileSync(SAVE + '.tmp', JSON.stringify(game.dump()));
+    fs.renameSync(SAVE + '.tmp', SAVE);
+  } catch (err) {
+    console.error('Не удалось сохранить партию', err.message);
+  }
 }
 setInterval(() => { if (game.tick()) broadcast(); }, 200);
 setInterval(() => clients.forEach(c => c.res.write(': ping\n\n')), 15000);
@@ -121,7 +133,7 @@ http.createServer((req, res) => {
           game.addPlayer(id, a.name, a.emoji); broadcast();
           return json(res, 200, { id });
         }
-        if (a.type === 'vote') game.vote(a.pid, a.target);
+        if (a.type === 'topicVote') game.vote(a.pid, a.index);
         else if (a.type === 'questionsGet') {
           return json(res, 200, { questions: game.getQuestions() });
         } else if (a.type === 'questionsSave') {
