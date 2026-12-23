@@ -7,6 +7,8 @@ const STEP_SEC = 10;           // каждый следующий короче �
 const MIN_SEC = 90;
 const DUEL_PAIRS = 5;
 const VOICE_WINDOW_MS = 8000;  // оставлено для совместимости экспорта; в voiceBank больше не используется
+const ROSTER = ['Маша', 'Яна', 'Лиза', 'Данил', 'Степа', 'Андрей'];
+const TEAMS = ['blue', 'red'];
 const EMOJIS = ['🦊', '🐼', '🐸', '🦁', '🐯', '🐵', '🐧', '🦄', '🐙', '🦖', '🐶', '🐱', '🐰', '🐨',
   '🦉', '🐝', '🐢', '🐳', '🦔', '🐷', '🐻', '🦈', '🎅', '🤖', '👽', '🐺', '🦆', '🐮'];
 
@@ -18,7 +20,8 @@ function createGame(initial, now = () => Date.now()) {
   let qpos = 0;
 
   function blank(players) {
-    return { phase: 'lobby', players, round: 0, total: 0, chain: 0, bank: 0, turn: null,
+    return { version: 2, phase: 'lobby', players, round: 0, total: 0, chain: 0, bank: 0, turn: null,
+      teams: { blue: { bank: 0, chain: 0 }, red: { bank: 0, chain: 0 } }, winningTeam: null,
       q: null, endsAt: 0, left: 0, paused: false, votes: {}, stronger: null, weaker: null,
       isFinal: false, duel: null, winner: null, last: null, via: null, out: null,
       reason: null, leftover: 0, turnSeq: 0, turnAt: 0, voiceSeq: -1, voiceN: 0, voicePhrase: '' };
@@ -28,7 +31,8 @@ function createGame(initial, now = () => Date.now()) {
     history = [];
   }
   function fresh(id, name, emoji) {
-    return { id, name, emoji, active: true, right: 0, wrong: 0, banked: 0 };
+    return { id, name, emoji, active: true, team: null, right: 0, wrong: 0, banked: 0,
+      totalRight: 0, totalWrong: 0, totalBanked: 0 };
   }
   function shuffle(a) {
     for (let i = a.length - 1; i > 0; i--) {
@@ -48,10 +52,11 @@ function createGame(initial, now = () => Date.now()) {
 
   function addPlayer(id, name, emoji) {
     name = String(name || '').trim().slice(0, 20);
-    need(name, 'Введите имя');
+    name = ROSTER.find(n => n.toLowerCase() === name.toLowerCase());
+    need(name, 'Выберите имя из списка');
     need(s.phase === 'lobby', 'Игра уже идёт');
     need(!s.players.some(p => p.name.toLowerCase() === name.toLowerCase()), 'Такое имя уже есть');
-    need(s.players.length < 12, 'Максимум 12 игроков');
+    need(s.players.length < ROSTER.length, 'Все участники уже в игре');
     if (!EMOJIS.includes(emoji)) emoji = null;
     need(!emoji || !s.players.some(p => p.emoji === emoji), 'Этот смайлик уже занят');
     if (!emoji) { const free = freeEmojis(); emoji = free[Math.floor(Math.random() * free.length)]; }
@@ -69,7 +74,8 @@ function createGame(initial, now = () => Date.now()) {
   function prepareRound() {
     s.round++;
     s.isFinal = active().length === 2;
-    s.chain = 0; s.bank = 0; s.q = null; s.votes = {}; s.last = null; s.via = null; s.out = null;
+    s.chain = 0; s.bank = 0; s.teams = { blue: { bank: 0, chain: 0 }, red: { bank: 0, chain: 0 } };
+    s.winningTeam = null; s.stronger = null; s.weaker = null; s.q = null; s.votes = {}; s.last = null; s.via = null; s.out = null;
     s.reason = null; s.leftover = 0; history = [];
     s.left = Math.max(MIN_SEC, FIRST_ROUND_SEC - STEP_SEC * (s.round - 1));
     if (s.isFinal) s.left = MIN_SEC;
@@ -79,7 +85,10 @@ function createGame(initial, now = () => Date.now()) {
     if (s.round === 1) starter = active().slice().sort((a, b) => a.name.localeCompare(b.name, 'ru'))[0];
     else starter = ranking()[0];
     s.turn = starter.id; newTurn();
-    active().forEach(p => { p.right = 0; p.wrong = 0; p.banked = 0; });
+    active().forEach((p, i) => {
+      p.right = 0; p.wrong = 0; p.banked = 0;
+      p.team = s.isFinal ? null : TEAMS[i % 2];
+    });
     s.phase = 'ready';
   }
 
@@ -87,6 +96,12 @@ function createGame(initial, now = () => Date.now()) {
   function endRound(reason) {
     s.leftover = s.phase === 'round' ? (s.paused ? s.left : Math.max(0, (s.endsAt - now()) / 1000)) : 0;
     if (s.isFinal) s.bank *= 3;
+    else {
+      const [a, b] = TEAMS;
+      s.bank = s.teams[a].bank + s.teams[b].bank;
+      s.winningTeam = s.teams[a].bank === s.teams[b].bank ? null
+        : s.teams[a].bank > s.teams[b].bank ? a : b;
+    }
     s.total += s.bank;
     s.phase = 'roundEnd'; s.reason = reason || 'time';
     s.paused = false; s.q = null; s.left = 0;
@@ -95,15 +110,21 @@ function createGame(initial, now = () => Date.now()) {
     if (s.reason !== 'max') history = [];   // после максимума ещё можно отменить последнее действие
   }
 
+  function account(p = byId(s.turn)) {
+    return s.isFinal ? s : s.teams[p.team];
+  }
+
   function addToBank(p, sum) {
-    const add = Math.min(sum, MAX_BANK - s.bank);   // сверх максимума не начисляем
-    s.bank += add; p.banked += add;
-    if (s.bank >= MAX_BANK) endRound('max');
+    const t = account(p);
+    const add = Math.min(sum, MAX_BANK - t.bank);
+    t.bank += add; p.banked += add; p.totalBanked += add;
+    if (t.bank >= MAX_BANK) endRound('max');
   }
 
   function doBank(via) {
-    const sum = CHAIN[s.chain - 1];
-    s.chain = 0; s.last = 'bank'; s.via = via;
+    const t = account();
+    const sum = CHAIN[t.chain - 1];
+    t.chain = 0; s.last = 'bank'; s.via = via;
     addToBank(byId(s.turn), sum);
   }
 
@@ -129,11 +150,22 @@ function createGame(initial, now = () => Date.now()) {
     },
     start() {
       need(s.phase === 'lobby', 'Игра уже идёт');
-      need(s.players.length >= 3, 'Нужно минимум 3 игрока');
+      need(s.players.length === ROSTER.length, 'Нужны все шесть участников');
       s.round = 0; prepareRound();
+    },
+    assignTeam(a) {
+      need(s.phase === 'ready' && !s.isFinal, 'Команды выбираются перед раундом');
+      const p = byId(a.id);
+      need(p && p.active && TEAMS.includes(a.team), 'Неверная команда');
+      p.team = a.team;
     },
     go() {
       need(s.phase === 'ready', 'Раунд сейчас не начать');
+      if (!s.isFinal) {
+        const counts = TEAMS.map(t => active().filter(p => p.team === t).length);
+        need(counts.every(n => n > 0) && Math.abs(counts[0] - counts[1]) <= 1,
+          'Распределите игроков поровну (разница не больше одного)');
+      }
       s.phase = 'round'; s.endsAt = now() + s.left * 1000; history = [];
       newTurn(); nextQuestion();
     },
@@ -144,7 +176,7 @@ function createGame(initial, now = () => Date.now()) {
     },
     bank() {
       need(s.phase === 'round' && !s.paused, 'Нет активного раунда');
-      need(s.chain > 0, 'В цепочке пока пусто');
+      need(account().chain > 0, 'В цепочке этой команды пока пусто');
       snapshot(); doBank('button');
     },
     // «банк», сказанный вслух: принимается, пока ведущий не начал читать вопрос.
@@ -153,19 +185,19 @@ function createGame(initial, now = () => Date.now()) {
       need(s.phase === 'round' && !s.paused, 'Нет активного раунда');
       need(a.seq === s.turnSeq, 'Ход уже сменился');
       need(s.voiceSeq !== s.turnSeq, 'На этом ходу уже банковали');
-      need(s.chain > 0, 'В цепочке пока пусто');
+      need(account().chain > 0, 'В цепочке этой команды пока пусто');
       snapshot(); s.voiceSeq = s.turnSeq; s.voiceN++; s.voicePhrase = String(a.phrase || '').slice(0, 80); doBank('voice');
     },
     answer(a) {
       need(s.phase === 'round' && !s.paused, 'Нет активного раунда');
       snapshot();
-      const p = byId(s.turn);
+      const p = byId(s.turn), t = account(p);
       if (a.ok) {
-        p.right++; s.chain++; s.last = 'right'; s.via = null;
-        if (s.chain === CHAIN.length) {     // дошли до вершины цепочки: банк сам, раунд окончен
-          s.chain = 0; addToBank(p, CHAIN[CHAIN.length - 1]); return;
+        p.right++; p.totalRight++; t.chain++; s.last = 'right'; s.via = null;
+        if (t.chain === CHAIN.length) {     // дошли до вершины цепочки: банк сам, раунд окончен
+          t.chain = 0; addToBank(p, CHAIN[CHAIN.length - 1]); return;
         }
-      } else { p.wrong++; s.chain = 0; s.last = 'wrong'; s.via = null; }
+      } else { p.wrong++; p.totalWrong++; t.chain = 0; s.last = 'wrong'; s.via = null; }
       passTurn(); nextQuestion();
     },
     undo() {
@@ -180,25 +212,26 @@ function createGame(initial, now = () => Date.now()) {
       Object.assign(s, keep);
     },
     endRound() { need(s.phase === 'round', 'Нет активного раунда'); endRound('manual'); },
+    chooseWinner(a) {
+      need(s.phase === 'roundEnd' && !s.isFinal && !s.winningTeam, 'Нет ничьей команд');
+      need(TEAMS.includes(a.team), 'Неверная команда');
+      s.winningTeam = a.team;
+    },
     openVoting() {
       need(s.phase === 'roundEnd', 'Сначала доиграйте раунд');
+      need(s.isFinal || s.winningTeam, 'При ничьей сначала определите победившую команду');
       history = [];
       if (s.isFinal) {
         const [a, b] = active();
         s.duel = { a: a.id, b: b.id, marks: { [a.id]: [], [b.id]: [] }, turn: null };
         s.phase = 'duelPick';
-      } else { s.votes = {}; s.phase = 'voting'; }
-    },
-    voteFor(a) { vote(a.voter, a.target); },
-    reveal() {
-      need(s.phase === 'voting', 'Голосование не идёт');
-      need(Object.keys(s.votes).length, 'Ещё никто не проголосовал');
-      s.phase = 'reveal';
+      } else s.phase = 'eliminatePick';
     },
     eliminate(a) {
-      need(s.phase === 'reveal', 'Сначала покажите голоса');
-      need(leaders().includes(a.id), 'Можно выгнать только того, у кого больше всего голосов');
-      byId(a.id).active = false; s.out = a.id; s.phase = 'out';
+      need(s.phase === 'eliminatePick', 'Сначала обсудите решение команды');
+      const p = byId(a.id);
+      need(p && p.active && p.team === s.winningTeam, 'Выбыть может только игрок победившей команды');
+      p.active = false; s.out = a.id; s.phase = 'out';
     },
     nextRound() { need(s.phase === 'out', 'Рано'); prepareRound(); },
     duelStart(a) {
@@ -210,6 +243,8 @@ function createGame(initial, now = () => Date.now()) {
       need(s.phase === 'duel', 'Дуэль не идёт');
       const d = s.duel;
       d.marks[d.turn].push(!!a.ok);
+      const p = byId(d.turn);
+      if (a.ok) p.totalRight++; else p.totalWrong++;
       const A = d.marks[d.a], B = d.marks[d.b];
       const score = m => m.filter(Boolean).length;
       let win = null;
@@ -227,19 +262,7 @@ function createGame(initial, now = () => Date.now()) {
     wipe() { reset(false); },
   };
 
-  function vote(voter, target) {
-    need(s.phase === 'voting', 'Сейчас не голосуем');
-    const v = byId(voter), t = byId(target);
-    need(v && v.active && t && t.active, 'Выбывшие не участвуют');
-    need(voter !== target, 'За себя нельзя');
-    s.votes[voter] = target;
-  }
-  function leaders() {
-    const n = {};
-    Object.values(s.votes).forEach(t => n[t] = (n[t] || 0) + 1);
-    const max = Math.max(0, ...Object.values(n));
-    return Object.keys(n).filter(id => n[id] === max);
-  }
+  function vote() { throw new Error('Решение принимает победившая команда вслух'); }
 
   reset(false);
   return {
@@ -253,19 +276,23 @@ function createGame(initial, now = () => Date.now()) {
     },
     // role: 'tv' | 'host' | 'player'
     view(role, pid) {
-      const open = ['reveal', 'out'].includes(s.phase);
+      const open = ['roundEnd', 'eliminatePick', 'out', 'duelPick', 'winner'].includes(s.phase);
+      const current = s.phase === 'round' ? account() : s;
       const out = {
-        phase: s.phase, round: s.round, total: s.total, bank: s.bank, chain: s.chain,
+        phase: s.phase, round: s.round, total: s.total, bank: current.bank, chain: current.chain,
+        teams: s.teams, winningTeam: s.winningTeam, roster: ROSTER,
+        teamSizes: Object.fromEntries(TEAMS.map(t => [t, active().filter(p => p.team === t).length])),
         CHAIN, MAX: MAX_BANK, turn: s.turn, turnSeq: s.turnSeq, isFinal: s.isFinal,
         paused: s.paused, last: s.last, via: s.via, reason: s.reason, voiceN: s.voiceN, voicePhrase: s.voicePhrase,
         emojis: EMOJIS, qCount: questions.length,
         leftMs: s.phase === 'round' && !s.paused ? Math.max(0, s.endsAt - now()) : s.left * 1000,
         players: s.players.map(p => ({ id: p.id, name: p.name, emoji: p.emoji, active: p.active,
-          voted: !!s.votes[p.id],
-          ...(role === 'host' || open ? { right: p.right, wrong: p.wrong, banked: p.banked } : {}) })),
+          team: p.team,
+          ...(role === 'host' || open || role === 'player' && p.id === pid ? {
+            right: p.right, wrong: p.wrong, banked: p.banked,
+            totalRight: p.totalRight, totalWrong: p.totalWrong, totalBanked: p.totalBanked } : {}) })),
         duel: s.duel, winner: s.winner, out: s.out,
-        votes: open || role === 'host' ? s.votes : null,
-        leaders: open ? leaders() : [],
+        eligible: s.winningTeam ? active().filter(p => p.team === s.winningTeam).map(p => p.id) : [],
         stronger: open || role === 'host' ? s.stronger : null,
         weaker: open || role === 'host' ? s.weaker : null,
       };
@@ -273,11 +300,16 @@ function createGame(initial, now = () => Date.now()) {
         out.q = s.q;
         out.canUndo = (s.phase === 'round' || (s.phase === 'roundEnd' && s.reason === 'max')) && history.length > 0;
       }
-      if (role === 'player') { out.me = pid; out.myVote = s.votes[pid] || null; }
+      if (role === 'player') out.me = pid;
       return out;
     },
     dump: () => ({ s, order, qpos }),
     load(d) {
+      if (d.s.version !== 2) {
+        // Сохранение старой одиночной версии несовместимо с командными раундами.
+        s = blank(d.s.players.filter(p => ROSTER.includes(p.name)).map(p => fresh(p.id, p.name, p.emoji)));
+        history = []; qpos = 0; return;
+      }
       s = Object.assign(blank([]), d.s); qpos = d.qpos; history = [];
       if (d.order.every(i => i < questions.length)) order = d.order; else qpos = 0;
       s.players.forEach(p => { if (!p.emoji) p.emoji = freeEmojis()[0]; });
@@ -285,4 +317,4 @@ function createGame(initial, now = () => Date.now()) {
     },
   };
 }
-module.exports = { createGame, CHAIN, MAX_BANK, EMOJIS, VOICE_WINDOW_MS };
+module.exports = { createGame, CHAIN, MAX_BANK, EMOJIS, ROSTER, VOICE_WINDOW_MS };

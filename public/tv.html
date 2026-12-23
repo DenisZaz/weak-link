@@ -22,6 +22,15 @@ h1{font-size:6vh}h2{font-size:4.5vh}.huge{font-size:14vh;font-weight:800;font-va
 #mic.on{color:#4ee08a}#mic.bad{color:#ff5b6e}#mic.hit{color:#ffd15c;font-weight:700}
 .flash-right{animation:g .6s}.flash-wrong{animation:r .6s}.flash-bank{animation:y .6s}
 @keyframes g{0%{background:#12773f}}@keyframes r{0%{background:#97202f}}@keyframes y{0%{background:#8a6400}}
+
+.team-stage{display:grid;grid-template-columns:1fr .85fr 1fr;width:100%;gap:2vw;align-items:center}
+.team-panel{border-radius:2vh;padding:1.5vh;min-width:0}
+.team-panel .ladder{gap:.65vh}.team-panel .step{font-size:2.4vh;padding:.55vh}
+.team-panel .players{gap:.5vh}.team-panel .p{font-size:2.2vh;padding:.7vh .8vw}
+.team-panel h2{font-size:3.3vh}.team-panel .team-money{font-size:5.8vh}
+.team-middle .huge{font-size:12vh}.team-middle h1{font-size:5vh;overflow-wrap:anywhere}
+.team-summary{display:grid;grid-template-columns:1fr 1fr;gap:3vw;width:90%}
+.team-summary .team-panel{padding:2vh}
 </style></head><body><div id="app"></div>
 <div id="mic"></div>
 <div id="ctl"><button id="snd">🔈 Включить звук</button><button id="micbtn">🎤 Включить микрофон</button></div>
@@ -110,10 +119,17 @@ function trackWindow(s) {      // при каждой смене хода отк
 /* ---------- Экран ---------- */
 const face = p => `<span class="em">${p.emoji}</span>${esc(p.name)}`;
 function chips(s, extra = () => '') {
-  return `<div class="players">${s.players.map(p => `<div class="p ${p.active ? '' : 'off'} ${p.id === s.turn && s.phase === 'round' ? 'turn' : ''}">${face(p)}${extra(p)}</div>`).join('')}</div>`;
+  return `<div class="players">${s.players.map(p => `<div class="p ${p.active ? (p.team ? 'team-' + p.team : '') : 'off'} ${p.id === s.turn && s.phase === 'round' ? 'turn' : ''}">${face(p)}${extra(p)}</div>`).join('')}</div>`;
+}
+function teamPanel(s, t, ladder = false) {
+  const b = s.teams[t];
+  return `<div class="team-panel team-${t}"><h2>${teamLabel(t)}</h2><div class="team-money gold">${money(b.bank)}</div>
+    ${ladder ? `<div class="ladder">${s.CHAIN.map((v, i) => `<div class="step ${i < b.chain ? 'done' : ''} ${i === b.chain ? 'next' : ''}">${money(v)}</div>`).join('')}</div>` : ''}
+    <div class="players" style="margin-top:1vh">${s.players.filter(p => p.active && p.team === t).map(p =>
+      `<div class="p team-${t} ${p.id === s.turn && s.phase === 'round' ? 'turn' : ''}">${face(p)}</div>`).join('')}</div></div>`;
 }
 function sounds(s) {
-  const key = s.players.length + s.phase + s.chain + s.bank + s.turn + s.last + (s.duel ? JSON.stringify(s.duel.marks) : '');
+  const key = s.players.length + s.phase + s.chain + s.bank + JSON.stringify(s.teams) + s.turn + s.last + (s.duel ? JSON.stringify(s.duel.marks) : '');
   if (key === prevKey) return; const first = !prevKey; prevKey = key;
   if (first) return;
   if (s.phase === 'round' && s.last === 'right') beep(880, .2);
@@ -137,7 +153,12 @@ function render(s) {
       <h2 style="text-transform:none">${esc(s.url)}</h2><p class="dim">Подключитесь к тому же Wi-Fi и наведите камеру</p>${chips(s)}`;
   } else if (s.phase === 'ready') {
     h = `<h1>${s.isFinal ? 'Финальный раунд · банк ×3' : 'Раунд ' + s.round}</h1><div class="huge clock"></div>
-      <h2>Начинает ${esc(nameOf(s.turn))}</h2>${chips(s)}`;
+      <h2>Начинает ${esc(nameOf(s.turn))}</h2>${s.isFinal ? chips(s) : `<div class="team-summary">${teamPanel(s, "blue")}${teamPanel(s, "red")}</div>`}`;
+  } else if (s.phase === 'round' && !s.isFinal) {
+    h = `<div class="team-stage">${teamPanel(s, 'blue', true)}<div class="team-middle">
+      <div class="huge clock"></div><p class="dim">${s.paused ? 'ПАУЗА' : 'отвечает'}</p><h1 class="gold">${esc(nameOf(s.turn))}</h1>
+      <h2>${teamLabel(teamOf(s.turn))}</h2><p class="dim">Командные подсказки разрешены</p>
+      <p>Общий банк: ${money(s.total)}</p></div>${teamPanel(s, 'red', true)}</div>`;
   } else if (s.phase === 'round') {
     h = `<div class="stage"><div class="ladder">${s.CHAIN.map((v, i) =>
         `<div class="step ${i < s.chain ? 'done' : ''} ${i === s.chain ? 'next' : ''}">${money(v)}</div>`).join('')}</div>
@@ -145,12 +166,15 @@ function render(s) {
       <h2 style="margin:3vh 0 1vh">Банк: ${money(s.bank)} <span class="dim">из ${money(s.MAX)}</span></h2>
       <div class="bar" style="margin-bottom:3vh"><i style="width:${Math.min(100, s.bank / s.MAX * 100)}%"></i></div>${chips(s)}</div></div>`;
   } else if (s.phase === 'roundEnd') {
-    h = `<h1>${s.reason === 'max' ? '🎉 Максимум банка!' : 'Раунд окончен'}</h1><p class="dim">в банк раунда</p><div class="huge gold">${money(s.bank)}</div><h2>Общий банк: ${money(s.total)}</h2>`;
-  } else if (s.phase === 'voting') {
-    h = `<h1>Кто самое слабое звено?</h1><p class="dim">Голосуйте в телефонах</p>${chips(s, p => p.active ? `<small>${p.voted ? '✓ голос принят' : 'думает…'}</small>` : '')}`;
-  } else if (s.phase === 'reveal') {
-    h = `<h1>Голоса</h1>${chips(s, p => p.active ? `<small class="gold">против: ${votesCount(p.id)}</small><small class="dim">${s.votes[p.id] ? '→ ' + esc(nameOf(s.votes[p.id])) : ''}</small>` : '')}
-      <h2>💪 Сильное звено: ${esc(nameOf(s.stronger))}</h2><h2>🪫 По статистике слабое: ${esc(nameOf(s.weaker))}</h2>`;
+    h = s.isFinal
+      ? `<h1>${s.reason === 'max' ? '🎉 Максимум банка!' : 'Раунд окончен'}</h1><p class="dim">в банк раунда</p><div class="huge gold">${money(s.bank)}</div><h2>Общий банк: ${money(s.total)}</h2>`
+      : `<h1>Раунд окончен</h1><div class="team-summary">${teamPanel(s, 'blue')}${teamPanel(s, 'red')}</div>
+        <h2 class="gold">${s.winningTeam ? teamLabel(s.winningTeam) + ' победили!' : 'Ничья команд'}</h2>
+        <p>В общий банк: ${money(s.bank)} · Всего: ${money(s.total)}</p>`;
+  } else if (s.phase === 'eliminatePick') {
+    h = `<h1 class="gold">${teamLabel(s.winningTeam)} победили</h1><h2>Кого из своей команды вы исключаете?</h2>
+      <div class="players">${s.players.filter(p => s.eligible.includes(p.id)).map(p => `<div class="p team-${p.team}">${face(p)}</div>`).join('')}</div>
+      <p class="dim">Команда обсуждает решение вслух</p>`;
   } else if (s.phase === 'out') {
     h = `<div class="huge red">${esc(nameOf(s.out))}</div><h1>Вы — самое слабое звено.<br>Прощайте!</h1>`;
   } else if (s.phase === 'duelPick' || s.phase === 'duel') {

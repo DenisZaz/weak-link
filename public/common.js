@@ -35,3 +35,12 @@ setInterval(clock, 200);
 // имя со смайликом (без экранирования: при выводе в HTML оборачивать в esc)
 const nameOf = id => { const p = state.players.find(p => p.id === id); return p ? p.emoji + ' ' + p.name : ''; };
 function votesCount(id) { return Object.values(state.votes || {}).filter(t => t === id).length; }
+
+const teamName = t => t === 'blue' ? 'Синие' : t === 'red' ? 'Красные' : '';
+const teamLabel = t => t === 'blue' ? '🔵 Синие' : t === 'red' ? '🔴 Красные' : '';
+const teamOf = id => state.players.find(p => p.id === id)?.team;
+const teamBanks = s => '<div class="row">' + ['blue', 'red'].map(t => {
+  const b = s.teams[t];
+  return '<div class="card team-' + t + ' center"><b>' + teamLabel(t) + '</b><h2>' + money(b.bank) +
+    '</h2><p class="dim">Цепочка: ' + money(b.chain ? s.CHAIN[b.chain - 1] : 0) + '</p></div>';
+}).join('') + '</div>';
