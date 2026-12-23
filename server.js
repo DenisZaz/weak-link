@@ -8,7 +8,6 @@ const crypto = require('crypto');
 const { createGame } = require('./game');
 
 const PORT = Number(process.env.PORT) || 3000;
-const PIN = process.env.PIN || String(crypto.randomInt(1000, 10000));
 const SAVE = path.join(__dirname, 'save.json');
 // questions.txt: стартовый набор, лежит в репозитории.
 // questions.local.txt: ваши вопросы из редактора, git их не трогает и обновления их не затирают.
@@ -68,8 +67,6 @@ catch { /* новой партии сохранения нет */ }
 
 const URL_BASE = `http://${lanIp()}:${PORT}`;
 const clients = new Set();
-const isLocal = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-const hostOk = (req, pin) => isLocal(req) || pin === PIN;
 
 function send(c) {
   const view = game.view(c.role, c.pid);
@@ -94,10 +91,14 @@ function json(res, code, body) {
 
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  // Пульт открыт для локальной игры. Не принимаем команды с чужих сайтов.
+  if (req.method === 'POST' && req.headers.origin &&
+      req.headers.origin !== 'http://' + req.headers.host) {
+    return json(res, 403, { error: 'Откройте пульт на сервере игры' });
+  }
   if (url.pathname === '/events') {
     const role = url.searchParams.get('role');
     if (!['tv', 'host', 'player'].includes(role)) return json(res, 400, { error: 'role' });
-    if (role === 'host' && !hostOk(req, url.searchParams.get('pin'))) return json(res, 403, { error: 'Неверный PIN' });
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     const c = { res, role, pid: url.searchParams.get('pid') };
     clients.add(c); send(c);
@@ -121,20 +122,15 @@ http.createServer((req, res) => {
           return json(res, 200, { id });
         }
         if (a.type === 'vote') game.vote(a.pid, a.target);
-        else if (a.type === 'checkPin') {
-          if (!hostOk(req, a.pin)) return json(res, 403, { error: 'Неверный PIN' });
-        } else if (a.type === 'questionsGet') {
-          if (!hostOk(req, a.pin)) return json(res, 403, { error: 'Неверный PIN' });
+        else if (a.type === 'questionsGet') {
           return json(res, 200, { questions: game.getQuestions() });
         } else if (a.type === 'questionsSave') {
-          if (!hostOk(req, a.pin)) return json(res, 403, { error: 'Неверный PIN' });
           const list = cleanQuestions(a.list);
           game.setQuestions(list);       // бросит ошибку, если сейчас идёт раунд
           saveQuestions(list);
           broadcast();
           return json(res, 200, { ok: true, count: list.length });
         } else {
-          if (!hostOk(req, a.pin)) return json(res, 403, { error: 'Неверный PIN' });
           if (!Object.hasOwn(game.host, a.type)) throw new Error('Неизвестное действие');
           if (a.type === 'addPlayer') a.id = crypto.randomUUID();
           game.host[a.type](a);
@@ -153,6 +149,6 @@ http.createServer((req, res) => {
   console.log(`\nСЛАБОЕ ЗВЕНО запущено. Вопросов: ${questions.length}\n`);
   console.log(`  Телевизор (на этом ноутбуке): http://localhost:${PORT}/tv`);
   console.log(`  Игроки (телефоны):            ${URL_BASE}`);
-  console.log(`  Ведущий (телефон):            ${URL_BASE}/host   PIN: ${PIN}`);
+  console.log(`  Ведущий (телефон):            ${URL_BASE}/host`);
   console.log(`  Редактор вопросов:            ${URL_BASE}/questions   (на ноутбуке: http://localhost:${PORT}/questions)\n`);
 });

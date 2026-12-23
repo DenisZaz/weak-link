@@ -1,11 +1,11 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Слабое звено</title><link rel="stylesheet" href="/common.css"></head><body>
-<div class="wrap"><h2 class="center gold">Слабое звено</h2>
+<div class="wrap player"><h2 class="brand"><span class="linkmark" aria-hidden="true"></span>Слабое <em>звено</em></h2>
   <form id="join" class="card hide" style="display:grid;gap:12px">
-    <div id="roster" class="roster"></div>
-    <p id="hint" class="dim center"></p>
+    <h3 class="prompt">Кто ты? <small id="joined"></small></h3><div id="roster" class="roster"></div>
+    <p id="hint" class="prompt"></p>
     <div id="emojis" class="emojis"></div>
-    <button id="joinBtn" class="bank">Войти в игру</button>
+    <button id="joinBtn" class="bank">Войти в игру →</button>
   </form>
   <div id="app"></div>
 </div>
@@ -20,16 +20,17 @@ function start() {
 
 function showJoin(s) {
   $('#join').classList.remove('hide'); $('#app').innerHTML = '';
+  $('#joined').textContent = s.players.length + ' / ' + s.roster.length + ' в игре';
   const lobby = s.phase === 'lobby';
   const player = n => s.players.find(p => p.name === n);
   const available = n => lobby ? !player(n) : !!player(n);
   if (!name || !available(name)) name = null;
   $('#roster').innerHTML = s.roster.map(n =>
     `<button type="button" class="${name === n ? 'sel' : ''}" data-name="${esc(n)}" ${available(n) ? '' : 'disabled'}>
-      ${player(n)?.emoji || ''} ${esc(n)}${lobby && player(n) ? '<small class="dim"> · занят</small>' : ''}</button>`).join('');
+      <span class="badge">${player(n)?.emoji || (name === n && chosen) || esc(n[0])}</span>${esc(n)}<i>${name === n ? '✓' : ''}</i></button>`).join('');
   document.querySelectorAll('[data-name]').forEach(b => b.onclick = () => { name = b.dataset.name; showJoin(state); });
   $('#emojis').classList.toggle('hide', !lobby);
-  $('#hint').textContent = lobby ? 'Выберите себя и смайлик' : 'Выберите своё имя, чтобы вернуться в игру';
+  $('#hint').textContent = lobby ? 'Выбери смайлик' : 'Выбери своё имя, чтобы вернуться в игру';
   const taken = new Set(s.players.map(p => p.emoji));
   if (chosen && taken.has(chosen)) chosen = null;
   $('#emojis').innerHTML = s.emojis.map(e =>

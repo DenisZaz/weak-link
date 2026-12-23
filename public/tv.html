@@ -31,6 +31,36 @@ h1{font-size:6vh}h2{font-size:4.5vh}.huge{font-size:14vh;font-weight:800;font-va
 .team-middle .huge{font-size:12vh}.team-middle h1{font-size:5vh;overflow-wrap:anywhere}
 .team-summary{display:grid;grid-template-columns:1fr 1fr;gap:3vw;width:90%}
 .team-summary .team-panel{padding:2vh}
+#app{padding-bottom:7vh}
+#app .brand{font-size:min(9vh,7.5vw);margin-bottom:4vh}
+.lobby{display:grid;grid-template-columns:auto 1fr;width:min(90vw,146vh);align-items:stretch;gap:3vh}
+.lobby section{padding:3vh;border-radius:3vh;display:grid;align-content:center;justify-items:center;gap:1vh}
+.lobby #qr{padding:.8vh}
+.lobby .prompt,.lobby .roster{width:100%;font-size:min(3.2vh,2.1vw);gap:1.5vh}
+.lobby .prompt{margin-bottom:1vh;font-size:min(4vh,2.7vw)}
+.seat{cursor:default;border-radius:2vh}
+#ctl button{border-radius:99px;background:#ffffff0b}
+.team-panel{padding:2vh;border-radius:3vh;box-shadow:0 2vh 6vh #0004}
+.team-panel .team-money{color:white;line-height:1.15;margin:1vh 0 2vh}
+.team-panel h2{color:var(--accent)}
+.step,.p{background:#100e246e;border:1px solid var(--edge)}
+.step.done{background:var(--accent,#ac90ff);border-color:transparent;color:var(--ink)}
+.step.next,.p.turn{border-color:var(--lime);box-shadow:0 0 2vh #baff4925}
+.p.turn{background:var(--lime);color:var(--ink)}
+.team-panel .step{border-radius:1.1vh}
+.team-middle{display:grid;gap:1vh}
+.team-middle .huge{font-size:min(12vh,9vw);line-height:1.1}
+.team-middle h2{font-size:3vh}
+.team-middle .dim{margin-top:2vh}
+.round-tag{font-size:2.4vh;text-transform:uppercase;letter-spacing:.14em}
+@media(max-aspect-ratio:5/4){
+ .lobby{grid-template-columns:1fr;width:min(95vw,62vh)}
+ .lobby #qr svg{width:22vh;height:22vh}
+ .lobby .roster,.lobby .prompt{font-size:min(2.3vh,3.8vw)}
+ .team-stage{grid-template-columns:1fr 1fr}.team-middle{grid-column:1/-1;grid-row:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center}.team-middle .dim,.team-middle p{display:none}
+ .team-middle h1{font-size:3vh}.team-panel{padding:1vh}
+ #ctl button{font-size:1.5vh}#mic{bottom:6vh}
+}
 </style></head><body><div id="app"></div>
 <div id="mic"></div>
 <div id="ctl"><button id="snd">🔈 Включить звук</button><button id="micbtn">🎤 Включить микрофон</button></div>
@@ -55,7 +85,6 @@ setInterval(() => {      // тиканье в последние 10 секунд
    как только в речи появляются «посторонние» слова (ведущий начал читать
    вопрос), Voice.analyze возвращает closed:true и окно закрывается. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const PIN = new URLSearchParams(location.search).get('pin') || '';
 let rec = null, micWanted = false, retryMs = 300;
 let latestText = {}, base = {}, winSeq = null, winClosed = false, firedSeq = null, heard = '';
 
@@ -106,7 +135,7 @@ function onResult(e) {
     firedSeq = winSeq;
     const phrase = toks.join(' ');
     setMic('🎤 засчитан банк: «' + phrase + '»', 'hit');
-    fetch('/api', { method: 'POST', body: JSON.stringify({ type: 'voiceBank', seq: winSeq, phrase, pin: PIN }) }).catch(() => {});
+    fetch('/api', { method: 'POST', body: JSON.stringify({ type: 'voiceBank', seq: winSeq, phrase }) }).catch(() => {});
   }
 }
 function trackWindow(s) {      // при каждой смене хода открываем новое окно
@@ -149,15 +178,23 @@ function render(s) {
   let h = '';
   if (s.phase === 'lobby') {
     const qr = qrcode(0, 'M'); qr.addData(s.url); qr.make();
-    h = `<h1 class="gold">Слабое звено</h1><div id="qr">${qr.createSvgTag({ scalable: true, margin: 0 })}</div>
-      <h2 style="text-transform:none">${esc(s.url)}</h2><p class="dim">Подключитесь к тому же Wi-Fi и наведите камеру</p>${chips(s)}`;
+    h = `<h1 class="brand"><span class="linkmark" aria-hidden="true"></span>Слабое <em>звено</em></h1>
+      <div class="lobby">
+        <section><div id="qr">${qr.createSvgTag({ scalable: true, margin: 8 })}</div>
+        <b>${esc(s.url)}</b><p class="dim">Один Wi-Fi · Сканируй код</p></section>
+        <section><div class="prompt">В игре <small>${s.players.length} / ${s.roster.length}</small></div>
+        <div class="roster">${s.roster.map(n => {
+          const p = s.players.find(x => x.name === n);
+          return `<div class="seat ${p ? 'present' : ''}"><span class="badge">${p?.emoji || esc(n[0])}</span>${esc(n)}<i>${p ? '✓' : ''}</i></div>`;
+        }).join('')}</div></section>
+      </div>`;
   } else if (s.phase === 'ready') {
     h = `<h1>${s.isFinal ? 'Финальный раунд · банк ×3' : 'Раунд ' + s.round}</h1><div class="huge clock"></div>
       <h2>Начинает ${esc(nameOf(s.turn))}</h2>${s.isFinal ? chips(s) : `<div class="team-summary">${teamPanel(s, "blue")}${teamPanel(s, "red")}</div>`}`;
   } else if (s.phase === 'round' && !s.isFinal) {
-    h = `<div class="team-stage">${teamPanel(s, 'blue', true)}<div class="team-middle">
+    h = `<h3 class="round-tag">Раунд ${s.round}</h3><div class="team-stage">${teamPanel(s, 'blue', true)}<div class="team-middle">
       <div class="huge clock"></div><p class="dim">${s.paused ? 'ПАУЗА' : 'отвечает'}</p><h1 class="gold">${esc(nameOf(s.turn))}</h1>
-      <h2>${teamLabel(teamOf(s.turn))}</h2><p class="dim">Командные подсказки разрешены</p>
+      <h2>${teamName(teamOf(s.turn))}</h2><p class="dim">Можно подсказывать своим</p>
       <p>Общий банк: ${money(s.total)}</p></div>${teamPanel(s, 'red', true)}</div>`;
   } else if (s.phase === 'round') {
     h = `<div class="stage"><div class="ladder">${s.CHAIN.map((v, i) =>

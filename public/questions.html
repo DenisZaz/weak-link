@@ -2,26 +2,26 @@
 <title>Вопросы — Слабое звено</title><link rel="stylesheet" href="/common.css">
 <style>
 .page{max-width:920px;margin:0 auto;padding:16px;display:grid;gap:12px}
-.bar{position:sticky;top:0;z-index:5;background:#050914ee;padding:10px 0;display:grid;gap:10px;backdrop-filter:blur(6px)}
+.bar{position:sticky;top:0;z-index:5;background:#100e23f5;padding:10px 0;display:grid;gap:10px;backdrop-filter:blur(6px)}
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .q{display:grid;grid-template-columns:2.2rem 1fr 14rem 3rem;gap:8px;align-items:start;padding:10px}
-.q textarea{font:inherit;border-radius:12px;border:1px solid #3a4d8f;padding:10px;background:#17234a;color:#fff;width:100%;resize:vertical;min-height:3.2rem}
+.q textarea{font:inherit;border-radius:12px;border:1px solid #484168;padding:10px;background:#15132b;color:#fff;width:100%;resize:vertical;min-height:3.2rem}
 .q .n{padding-top:12px;text-align:right}.q .x{padding:10px 0}
 .q.bad textarea,.q.bad input{border-color:#e0495b}
 @media(max-width:700px){.q{grid-template-columns:1fr 3rem}.q .n{display:none}.q .ta{grid-column:1/2}}
-details textarea{font:inherit;border-radius:12px;border:1px solid #3a4d8f;padding:10px;background:#17234a;color:#fff;width:100%;min-height:8rem;margin:8px 0}
+details textarea{font:inherit;border-radius:12px;border:1px solid #484168;padding:10px;background:#15132b;color:#fff;width:100%;min-height:8rem;margin:8px 0}
 </style></head><body>
 <div class="page" id="root">
   <div class="bar">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-      <h2 class="gold">Вопросы: <span id="count">…</span></h2><span id="state" class="dim"></span>
+      <h2 class="gold"><span class="linkmark"></span> Вопросы · <span id="count">…</span></h2><span id="state" class="dim"></span>
     </div>
-    <input id="search" placeholder="Поиск по вопросам и ответам">
+    <input id="search" type="search" placeholder="Поиск по вопросам и ответам">
     <div class="tools">
-      <button id="add">＋ Добавить</button>
+      <button id="add">＋ Новый вопрос</button>
       <button id="restore" class="hide">↶ Вернуть удалённое</button>
-      <button id="download">⬇ Скачать .txt</button>
-      <button id="save" class="ok">💾 Сохранить</button>
+      <button id="download">↓ Скачать .txt</button>
+      <button id="save" class="ok">✓ Сохранить</button>
     </div>
   </div>
   <details class="card"><summary class="gold">Вставить списком</summary>
@@ -33,12 +33,11 @@ details textarea{font:inherit;border-radius:12px;border:1px solid #3a4d8f;paddin
   <p class="dim center">Кнопка «Сохранить» применяет вопросы сразу, перезапускать игру не нужно.<br>Во время раунда сохранять нельзя: поставьте паузу или дождитесь конца раунда.</p>
 </div>
 <script src="/common.js"></script><script>
-let pin = ''; try { pin = sessionStorage.getItem('pin') || ''; } catch {}
 let list = [], trash = [], dirty = false, filter = '';
 const MAX_ROWS = 300;
 
 async function post(body) {
-  const r = await fetch('/api', { method: 'POST', body: JSON.stringify({ pin, ...body }) });
+  const r = await fetch('/api', { method: 'POST', body: JSON.stringify(body) });
   const d = await r.json();
   if (!r.ok) throw new Error(d.error);
   return d;
@@ -48,15 +47,7 @@ window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); 
 
 async function init() {
   try { list = (await post({ type: 'questionsGet' })).questions; $('#root').classList.remove('hide'); draw(); }
-  catch (e) { askPin(e.message); }
-}
-function askPin(err) {
-  $('#root').classList.add('hide');
-  const f = document.createElement('form'); f.className = 'wrap card'; f.style.cssText = 'display:grid;gap:12px;margin-top:20px';
-  f.innerHTML = `<h3>PIN ведущего</h3><p class="dim">${esc(err || '')}</p><input id="pin" inputmode="numeric" placeholder="из окна сервера"><button>Войти</button>`;
-  document.body.appendChild(f);
-  f.onsubmit = e => { e.preventDefault(); pin = f.querySelector('#pin').value.trim();
-    try { sessionStorage.setItem('pin', pin); } catch {} f.remove(); init(); };
+  catch (e) { toast(e.message); $('#state').textContent = 'Ошибка загрузки. Обновите страницу.'; }
 }
 
 function draw() {
