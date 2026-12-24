@@ -15,8 +15,8 @@ const QDEFAULT = path.join(__dirname, 'questions.txt');
 const QFILE = path.join(__dirname, 'questions.themes.local.txt');
 const QBAK = path.join(__dirname, 'questions.themes.local.bak.txt');
 
-function loadQuestions() {
-  const list = fs.readFileSync(fs.existsSync(QFILE) ? QFILE : QDEFAULT, 'utf8')
+function loadQuestions(file = fs.existsSync(QFILE) ? QFILE : QDEFAULT) {
+  const list = fs.readFileSync(file, 'utf8')
     .replace(/^\uFEFF/, '').split(/\r?\n/)
     .filter(l => l.trim() && !l.startsWith('#') && l.includes('|'))
     .map(line => {
@@ -119,7 +119,8 @@ http.createServer((req, res) => {
   }
   if (req.method === 'POST' && url.pathname === '/api') {
     let body = '';
-    req.on('data', d => { body += d; if (body.length > 1e6) req.destroy(); });
+    req.setEncoding('utf8');
+    req.on('data', d => { body += d; if (body.length > 2e6) req.destroy(); });
     req.on('end', () => {
       try {
         const a = JSON.parse(body);
@@ -134,14 +135,16 @@ http.createServer((req, res) => {
           return json(res, 200, { id });
         }
         if (a.type === 'topicVote') game.vote(a.pid, a.index);
-        else if (a.type === 'questionsGet') {
+        else if (a.type === 'questionsDefault') {
+          return json(res, 200, { questions: loadQuestions(QDEFAULT) });
+        } else if (a.type === 'questionsGet') {
           return json(res, 200, { questions: game.getQuestions() });
         } else if (a.type === 'questionsSave') {
           const list = cleanQuestions(a.list);
           game.setQuestions(list);       // бросит ошибку, если сейчас идёт раунд
           saveQuestions(list);
           broadcast();
-          return json(res, 200, { ok: true, count: list.length });
+          return json(res, 200, { ok: true, count: list.length, questions: list });
         } else {
           if (!Object.hasOwn(game.host, a.type)) throw new Error('Неизвестное действие');
           if (a.type === 'addPlayer') a.id = crypto.randomUUID();

@@ -1,125 +1,255 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Вопросы — Слабое звено</title><link rel="stylesheet" href="/common.css">
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Банк вопросов · Слабое звено</title>
+<link rel="stylesheet" href="/common.css">
 <style>
-.page{max-width:920px;margin:0 auto;padding:16px;display:grid;gap:12px}
-.bar{position:sticky;top:0;z-index:5;background:#100e23f5;padding:10px 0;display:grid;gap:10px;backdrop-filter:blur(6px)}
-.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
-.q{display:grid;grid-template-columns:2.2rem 1fr 14rem 3rem;gap:8px;align-items:start;padding:10px}
-.q textarea{font:inherit;border-radius:12px;border:1px solid #484168;padding:10px;background:#15132b;color:#fff;width:100%;resize:vertical;min-height:3.2rem}
-.q .n{padding-top:12px;text-align:right}.q .x{padding:10px 0}
-.q.bad textarea,.q.bad input{border-color:#e0495b}
-@media(max-width:700px){.q{grid-template-columns:1fr 3rem}.q .n{display:none}.q .ta{grid-column:1/2}}
-details textarea{font:inherit;border-radius:12px;border:1px solid #484168;padding:10px;background:#15132b;color:#fff;width:100%;min-height:8rem;margin:8px 0}
-</style></head><body>
-<div class="page" id="root">
-  <div class="bar">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-      <h2 class="gold"><span class="linkmark"></span> Вопросы · <span id="count">…</span></h2><span id="state" class="dim"></span>
-    </div>
-    <select id="topics" aria-label="Тема"></select><datalist id="names"></datalist>
-    <input id="search" type="search" placeholder="Поиск по вопросам и ответам">
-    <div class="tools">
-      <button id="add">＋ Новый вопрос</button>
-      <button id="restore" class="hide">↶ Вернуть удалённое</button>
-      <button id="download">↓ Скачать .txt</button>
-      <button id="save" class="ok">✓ Сохранить</button>
-    </div>
-  </div>
-  <details class="card"><summary class="gold">Вставить списком</summary>
-    <p class="dim">Тема | вопрос | ответ. Если указать только вопрос и ответ, применится выбранная тема.</p>
-    <textarea id="bulk" placeholder="Кто из нас дважды терял паспорт? | Костя"></textarea>
-    <button id="import">Добавить из текста</button>
-  </details>
-  <div id="list" style="display:grid;gap:8px"></div>
-  <p class="dim center">Кнопка «Сохранить» применяет вопросы сразу, перезапускать игру не нужно.<br>Во время раунда сохранять нельзя: поставьте паузу или дождитесь конца раунда.</p>
+main{width:min(1040px,94%);margin:auto;padding:28px 0 90px}
+header,.tools,.heading,.actions,.foot,.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.heading,.meta,.foot{justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid var(--edge)}
+.brand{font-size:20px;color:white;text-decoration:none}
+button{width:auto;padding:11px 16px}
+.heading{margin:28px 0 18px}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.15;overflow-wrap:anywhere}
+#summary{margin-top:5px}
+.tools{margin-bottom:20px}
+.tools input{flex:1 1 220px;background:#191730}
+#gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tile{--tone:#b89aff;position:relative;overflow:hidden;text-align:left;display:flex;flex-direction:column;align-items:start;gap:6px;isolation:isolate;
+ padding:20px;border-radius:22px;border-color:color-mix(in srgb,var(--tone) 40%,transparent);
+ background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tone) 32%,transparent),transparent 80%),#201c3a}
+.tile:before{content:"";position:absolute;z-index:-1;width:195px;height:195px;right:-60px;top:-85px;border-radius:50%;border:1px solid var(--tone);opacity:.28;box-shadow:0 0 0 16px #ffffff0f,0 0 0 34px #ffffff0c,0 0 0 54px #ffffff09}
+.tile:nth-child(6n+2){--tone:#ff96b9}.tile:nth-child(6n+3){--tone:#ffbd73}.tile:nth-child(6n+4){--tone:#76d1ff}.tile:nth-child(6n+5){--tone:#b6ed62}.tile:nth-child(6n){--tone:#62edd2}
+.meta{width:100%;color:var(--tone);font-size:14px}
+.meta i{font:22px/1 system-ui}
+.art{font-size:50px;line-height:1.35;filter:drop-shadow(0 6px 6px #0005);transform:rotate(-8deg)}
+.tile b{font-size:23px;letter-spacing:-.03em;overflow-wrap:anywhere;max-width:100%}
+.tile:hover .art{transform:rotate(6deg)}
+#rows{display:grid;gap:10px}
+article{display:grid;grid-template-columns:34px 1fr auto;align-items:start;gap:12px}
+article p{overflow-wrap:anywhere;min-width:0;font-size:18px;font-weight:600}
+article strong{display:block;color:#86f5c1;margin-top:8px;font-size:16px}
+article button{padding:9px 13px;font-size:14px}
+#back,.plain{background:transparent;color:#d8d1ff}
+#back{margin-top:18px}
+.foot{margin-top:25px}
+[hidden]{display:none!important}
+dialog{margin:auto;width:min(94vw,560px);max-height:90dvh;background:#211e3e;color:white;border:1px solid #625986;border-radius:22px;padding:22px}
+dialog::backdrop{background:#080719cc;backdrop-filter:blur(5px)}
+form,label{display:grid;gap:10px}
+label{color:#d8d1ff;font-size:15px;gap:5px}
+textarea{background:#15132b;color:white;resize:vertical;border-radius:13px;border:1px solid var(--edge);font:inherit;padding:12px;width:100%}
+dialog input,textarea{font-size:16px}
+.actions{justify-content:flex-end}
+#remove{margin-right:auto}.toast{z-index:5}
+#savebar{position:sticky;bottom:10px;box-shadow:0 8px 36px #060516;margin-top:20px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px}
+#savebar small{flex:1}
+@media(max-width:740px){
+ #gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ main{padding-top:16px}.tile{padding:13px;gap:4px}.tile b{font-size:18px}.meta{font-size:12px}.art{font-size:38px}
+ button{padding:10px 12px;font-size:14px}.heading{margin:18px 0 14px}
+ article.card{padding:12px;gap:6px;grid-template-columns:1fr auto;align-items:center}
+ article p{grid-row:2;grid-column:1/-1;font-size:16px}
+ .tools input{flex-basis:100%}#savebar small{font-size:12px}#savebar{padding:8px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><a class="brand" href="/host"><span class="linkmark"></span>Слабое <em>звено</em></a><a href="/host" class="gold">К пульту</a></header>
+<button id="back" hidden>← Все темы</button>
+<div class="heading"><div><h1 id="title">Банк вопросов</h1><p class="dim" id="summary" aria-live="polite">Загрузка…</p></div></div>
+<div id="workspace" hidden>
+<div class="tools">
+<input type="search" id="search" aria-label="Поиск" placeholder="Найти тему, вопрос или ответ">
+<button id="new" class="bank">＋ Новая тема</button>
+<button id="bulk">Вставить списком</button>
 </div>
-<script src="/common.js"></script><script>
-let list = [], trash = [], dirty = false, filter = '';
-const MAX_ROWS = 3000;
-$('#topics').onchange = () => draw();
-
-async function post(body) {
-  const r = await fetch('/api', { method: 'POST', body: JSON.stringify(body) });
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error);
-  return d;
+<div id="gallery"></div><div id="rows"></div>
+<p class="dim center" id="empty" hidden>Совпадений нет. Попробуй другое слово.</p>
+<div class="foot">
+<button id="download" class="plain">↓ Скачать весь банк</button>
+<button id="defaults" class="plain">Загрузить стартовый банк</button>
+</div>
+<div class="card" id="savebar" hidden><small>Есть изменения</small><button id="undo">↶ Отменить</button><button id="save" class="bank">Сохранить</button></div>
+</div>
+</main>
+<dialog id="editor">
+<form id="edit">
+<h2 id="caption"></h2>
+<label>Тема<input id="topic" list="names" maxlength="36" required placeholder="Например, Свои приколы"></label>
+<datalist id="names"></datalist>
+<label id="qlabel">Вопрос<textarea id="question" maxlength="300" rows="4" required></textarea></label>
+<label id="alabel">Ответ<input id="answer" maxlength="100" required></label>
+<label id="paste">По одной строке — вопрос | ответ или тема | вопрос | ответ
+<textarea rows="7" id="lines" placeholder="Какой город мы называем просто Нижним? | Нижний Новгород"></textarea></label>
+<p id="error" class="red" role="alert"></p>
+<div class="actions"><button type="button" class="no" id="remove">Удалить</button><button type="button" id="cancel">Отмена</button><button class="bank" id="apply">Применить</button></div>
+</form>
+</dialog>
+<script src="/common.js"></script>
+<script>
+let list = [], selected = '', editing = -1, bulk = false, saving = false;
+const historyStack = [];
+const clean = str => str.replace(/\s+/g,' ').trim();
+const fold = str => clean(str).toLowerCase().replaceAll('ё','е');
+const count = n => n + ' ' + (n%100>=11 && n%100<=14 ? 'вопросов' :
+  n%10===1 ? 'вопрос' : [2,3,4].includes(n%10) ? 'вопроса' : 'вопросов');
+async function post(type, data={}) {
+  const r = await fetch('/api',{method:'POST',body:JSON.stringify({type,...data})});
+  const result = await r.json();
+  if (!r.ok) throw Error(result.error);
+  return result;
 }
-function setDirty(v) { dirty = v; $('#state').textContent = v ? 'есть несохранённые изменения' : ''; }
-window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
-
-async function init() {
-  try { list = (await post({ type: 'questionsGet' })).questions; $('#root').classList.remove('hide'); draw(); }
-  catch (e) { toast(e.message); $('#state').textContent = 'Ошибка загрузки. Обновите страницу.'; }
-}
-
 function draw() {
-  const names = [...new Set(list.map(x => x.topic))].sort();
-  const topic = names.includes($('#topics').value) ? $('#topics').value : '';
-  $('#names').innerHTML = names.map(t => `<option value="${esc(t)}"></option>`).join('');
-  $('#topics').innerHTML = '<option value="">Все темы</option>' + names.map(t =>
-    `<option value="${esc(t)}">${esc(t)} · ${list.filter(x => x.topic === t).length}</option>`).join('');
-  $('#topics').value = topic;
-  const f = filter.trim().toLowerCase();
-  const rows = list.map((it, i) => ({ it, i }))
-    .filter(({ it }) => !topic || it.topic === topic)
-    .filter(({ it }) => !f || it.q.toLowerCase().includes(f) || it.a.toLowerCase().includes(f));
-  $('#list').innerHTML = rows.slice(0, MAX_ROWS).map(({ it, i }) =>
-    `<div class="q card" data-i="${i}"><span class="n dim">${i + 1}</span>
-      <div><input class="topic" list="names" maxlength="36" placeholder="Тема" value="${esc(it.topic)}"><textarea class="tq" rows="2" placeholder="Вопрос">${esc(it.q)}</textarea></div>
-      <input class="ta" value="${esc(it.a)}" placeholder="Ответ" maxlength="100">
-      <button class="x no" title="Удалить">✕</button></div>`).join('')
-    + (rows.length > MAX_ROWS ? `<p class="dim center">Показано ${MAX_ROWS} из ${rows.length}. Уточните поиск.</p>` : '')
-    || '<p class="dim center">Ничего не найдено</p>';
-  $('#count').textContent = list.length;
-  $('#restore').classList.toggle('hide', !trash.length);
-  $('#restore').textContent = `↶ Вернуть удалённое (${trash.length})`;
-}
-
-$('#list').addEventListener('input', e => {       // без перерисовки, чтобы не терять курсор
-  const row = e.target.closest('.q'); if (!row) return;
-  const it = list[+row.dataset.i];
-  if (e.target.classList.contains('topic')) it.topic = e.target.value; else if (e.target.classList.contains('tq')) it.q = e.target.value; else if (e.target.classList.contains('ta')) it.a = e.target.value;
-  row.classList.remove('bad'); setDirty(true);
-});
-$('#list').addEventListener('click', e => {
-  if (!e.target.classList.contains('x')) return;
-  const i = +e.target.closest('.q').dataset.i;
-  trash.push(list.splice(i, 1)[0]); setDirty(true); draw();
-});
-$('#search').oninput = e => { filter = e.target.value; draw(); };
-$('#add').onclick = () => {
-  filter = ''; $('#search').value = '';
-  list.unshift({ topic: $('#topics').value || 'Микс', q: '', a: '' }); setDirty(true); draw();
-  window.scrollTo({ top: 0 }); $('#list .tq').focus();
-};
-$('#restore').onclick = () => { list.unshift(trash.pop()); setDirty(true); draw(); };
-$('#import').onclick = () => {
-  const add = $('#bulk').value.split(/\r?\n/).filter(l => !l.startsWith('#') && l.includes('|')).map(l => {
-    const fields = l.split('|').map(v => v.trim());
-    const a = fields.pop();
-    const topic = fields.length > 1 ? fields.shift() : $('#topics').value || 'Микс';
-    return { topic, q: fields.join(' '), a };
-  }).filter(x => x.q && x.a);
-  if (!add.length) return toast('Не нашёл строк вида «вопрос | ответ»');
-  $('#topics').value = ''; $('#search').value = filter = ''; list.unshift(...add); $('#bulk').value = ''; setDirty(true); draw(); toast('Добавлено: ' + add.length, true);
-};
-$('#download').onclick = () => {
-  const text = list.filter(x => x.q && x.a).map(x => `${x.topic} | ${x.q} | ${x.a.replace(/\|/g, '/')}`).join('\n') + '\n';
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); a.download = 'questions.txt'; a.click();
-};
-$('#save').onclick = async () => {
-  let bad = false;
-  document.querySelectorAll('.q').forEach(row => {
-    const it = list[+row.dataset.i], half = (!it.q.trim()) !== (!it.a.trim());
-    row.classList.toggle('bad', half); bad = bad || half;
+  const groups = new Map();
+  list.forEach((item,i) => {
+    if (!groups.has(item.topic)) groups.set(item.topic,[]);
+    groups.get(item.topic).push(i);
   });
-  if (bad) return toast('Заполните и вопрос, и ответ (или удалите строку)');
-  try {
-    const d = await post({ type: 'questionsSave', list });
-    list = (await post({ type: 'questionsGet' })).questions; setDirty(false); draw();
-    toast('Сохранено, вопросов: ' + d.count, true);
-  } catch (e) { toast(e.message); }
+  if (!groups.has(selected)) selected = '';
+  const query = fold($('#search').value);
+  const matches = i => fold(list[i].q+' '+list[i].a).includes(query);
+  $('#names').innerHTML = [...groups.keys()].map(t=>`<option value="${esc(t)}"></option>`).join('');
+  $('#title').textContent = selected ? (topicArt.get(selected)||'🎲')+' '+selected : 'Банк вопросов';
+  $('#back').hidden = !selected;
+  $('#new').textContent = selected ? '＋ Новый вопрос' : '＋ Новая тема';
+  $('#search').placeholder = selected ? 'Поиск в теме' : 'Найти тему, вопрос или ответ';
+  $('#savebar').hidden = !historyStack.length;
+  $('#defaults').textContent = selected ? 'Вернуть стартовые вопросы темы' : 'Загрузить стартовый банк';
+  const cards = [], rows = [];
+  if (selected) {
+    const ids = groups.get(selected);
+    ids.forEach((i,j)=>{
+      if (!matches(i)) return;
+      rows.push(`<article class="card"><span class="dim">${String(j+1).padStart(2,'0')}</span>
+        <p>${esc(list[i].q)}<strong>${esc(list[i].a)}</strong></p>
+        <button data-edit="${i}">Изменить</button></article>`);
+    });
+    $('#summary').textContent = query ? 'Найдено '+rows.length+' из '+ids.length : count(ids.length);
+  } else {
+    for (const [t,ids] of groups) {
+      const byName = fold(t).includes(query);
+      const n = byName ? ids.length : ids.filter(matches).length;
+      if (!n) continue;
+      cards.push(`<button class="tile" data-open="${ids[0]}" data-clear="${byName}">
+        <span class="meta">${byName ? count(n) : n+' из '+ids.length}<i>↗</i></span>
+        <span class="art">${topicArt.get(t)||'🎲'}</span><b>${esc(t)}</b></button>`);
+    }
+    $('#summary').textContent = count(list.length)+' · Темы: '+cards.length;
+  }
+  $('#gallery').innerHTML = cards.join('');
+  $('#rows').innerHTML = rows.join('');
+  $('#empty').hidden = !!(cards.length || rows.length);
+}
+function openTopic(t,clear=true) {
+  selected=t;
+  if(clear) $('#search').value='';
+  draw(); window.scrollTo(0,0);
+}
+function change(next,t) {
+  if(saving) return;
+  if(next.length>3000) return toast('Максимум 3000 вопросов');
+  historyStack.push({list,selected});
+  list=next;
+  if(t===selected && list.some(x=>x.topic===t)) { $('#search').value=''; draw(); }
+  else openTopic(t);
+}
+$('#undo').onclick=()=>{
+  const prev=historyStack.pop();
+  if(prev) { list=prev.list; openTopic(prev.selected); }
 };
-init();
-</script></body></html>
+$('#gallery').onclick=e=>{
+  const b=e.target.closest('[data-open]');
+  if(b) openTopic(list[+b.dataset.open].topic,b.dataset.clear==='true');
+};
+$('#back').onclick=()=>openTopic('');
+$('#search').oninput=draw;
+function showEditor(i=-1,many=false) {
+  editing=i; bulk=many;
+  $('#caption').textContent = many ? 'Вставить списком' : i>=0 ? 'Изменить вопрос' : selected ? 'Новый вопрос' : 'Новая тема и первый вопрос';
+  $('#topic').value=list[i]?.topic || selected || (many?'Микс':'');
+  $('#question').value=list[i]?.q || '';
+  $('#answer').value=list[i]?.a || '';
+  $('#lines').value=$('#error').textContent='';
+  $('#remove').hidden=i<0;
+  $('#qlabel').hidden=$('#alabel').hidden=$('#question').disabled=$('#answer').disabled=many;
+  $('#paste').hidden=!many;
+  $('#editor').showModal();
+  $(many?'#lines':selected?'#question':'#topic').focus();
+}
+$('#rows').onclick=e=>{
+  const b=e.target.closest('[data-edit]');
+  if(b) showEditor(+b.dataset.edit);
+};
+$('#new').onclick=()=>showEditor();
+$('#bulk').onclick=()=>showEditor(-1,true);
+$('#cancel').onclick=()=>$('#editor').close();
+$('#remove').onclick=()=>{
+  if(editing<0) return;
+  change(list.filter((_,i)=>i!==editing),selected);
+  $('#editor').close();
+};
+function parseRows(raw,topic) {
+  const out=[];
+  for(const [i,line] of raw.split(/\r?\n/).entries()){
+    if(!line.trim() || line.trim().startsWith('#')) continue;
+    const fields=line.split('|').map(clean);
+    if(fields.length===2) fields.unshift(topic);
+    const [t,q,a]=fields;
+    if(fields.length!==3 || !t || !q || !a || t.includes('#') || t.length>36 || q.length>300 || a.length>100)
+      throw Error('Проверь строку '+(i+1)+'. Лимиты символов — тема 36, вопрос 300, ответ 100.');
+    out.push({topic:t,q,a});
+  }
+  if(!out.length) throw Error('Добавь хотя бы один вопрос с ответом.');
+  return out;
+}
+$('#edit').onsubmit=e=>{
+  e.preventDefault();
+  try {
+    const t=clean($('#topic').value);
+    const raw=bulk?$('#lines').value:[t,clean($('#question').value),clean($('#answer').value)].join('|');
+    const add=parseRows(raw,t);
+    const next=list.slice();
+    if(editing>=0) next.splice(editing,1,...add);
+    else next.unshift(...add);
+    if(next.length>3000) throw Error('Максимум 3000 вопросов');
+    change(next,add.every(x=>x.topic===add[0].topic)?add[0].topic:'');
+    $('#editor').close();
+    if(editing<0) window.scrollTo(0,0);
+  } catch(err) { $('#error').textContent=err.message; }
+};
+$('#download').onclick=()=>{
+  const txt=list.map(x=>[x.topic,x.q,x.a].join(' | ')).join('\n')+'\n';
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
+  link.download='questions.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+$('#defaults').onclick=async()=>{
+  if(!confirm('Заменить '+(selected?'вопросы этой темы':'весь банк')+' стартовыми? Можно отменить до сохранения.')) return;
+  $('#workspace').inert=true;
+  try {
+    const data=await post('questionsDefault');
+    const add=data.questions.filter(x=>!selected || x.topic===selected);
+    if(!add.length) return toast('Этой темы нет в стартовом банке');
+    change(selected?[...add,...list.filter(x=>x.topic!==selected)]:add,selected);
+    window.scrollTo(0,0);
+  } catch(e){toast(e.message)} finally {$('#workspace').inert=false}
+};
+$('#save').onclick=async()=>{
+  if(saving) return;
+  saving=true;$('#workspace').inert=true;
+  try {
+    const d=await post('questionsSave',{list});
+    list=d.questions;historyStack.length=0;draw();
+    toast('Сохранено · '+count(list.length),true);
+  } catch(e){toast(e.message)} finally {saving=false;$('#workspace').inert=false}
+};
+window.addEventListener('beforeunload',e=>{if(historyStack.length){e.preventDefault();e.returnValue='';}});
+post('questionsGet').then(d=>{list=d.questions;draw();$('#workspace').hidden=false;})
+  .catch(e=>{$('#summary').textContent='Ошибка загрузки. Обнови страницу.';toast(e.message);});
+</script>
+</body></html>
