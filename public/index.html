@@ -83,14 +83,14 @@ function render(s) {
       break;
     }
     case 'eliminatePick':
-      html+=(me.team===s.winningTeam?msg('Ваша команда победила!','Обсудите, кто из вашей команды покинет игру.','hero'):
-        msg('Вы остаётесь в игре','Победители выбирают одного из своих.','hero'))+teamBanks(s);break;
+      html+=(me.team===s.eliminationTeam?msg('Ваша команда выбирает','Обсудите, кто из вас покинет игру.','hero'):
+        msg('Вы остаётесь в игре',eliminationNote(s),'hero'))+teamBanks(s);break;
     case 'out': html+=msg(esc(nameOf(s.out))+' покидает игру','Ждём следующий раунд','hero');break;
     case 'duelPick': case 'duel':
       html+=msg('Финальная дуэль',!s.duel.turn?'Первого игрока выбирает '+esc(nameOf(s.stronger)):
         s.duel.turn===pid?'Ваш вопрос!':'Отвечает '+esc(nameOf(s.duel.turn)),'hero')+duelBoard(s);break;
     case 'roundEnd':
-      html+=msg(s.isFinal?'Раунд окончен':s.winningTeam?teamName(s.winningTeam)+' победили':'Ничья команд','В общий банк +'+money(s.bank),'hero')+
+      html+=msg(s.isFinal?'Раунд окончен':s.winningTeam?teamName(s.winningTeam)+' победили':'Ничья команд','В общий банк +'+money(s.bank)+(s.isFinal?'':' · '+eliminationNote(s)),'hero')+
         (s.isFinal?'':teamBanks(s));
   }
   if(s.round)html+=`<h3>Мой счёт за игру</h3><div class="personal">

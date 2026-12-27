@@ -56,6 +56,13 @@ const mark = `<svg class="mark" aria-hidden="true" viewBox="0 0 48 36" fill="non
   <path d="M26 28H32Q36 28 38 24L44 13Q47 7 40 7H28L17 28" stroke="var(--link,#3985ff)"/></svg>`;
 const brand = `<div class="brand">${mark}<span>Слабое звено</span></div>`;
 const teamName = t => t === 'blue' ? 'Синие' : t === 'red' ? 'Красные' : '';
+function eliminationNote(s) {
+  if (!s.eliminationTeam) return 'Ведущий определит победителя';
+  const {blue, red} = s.teamSizes;
+  const team = teamName(s.eliminationTeam);
+  if (blue === red) return team + ' выбирают одного из своих как победители раунда';
+  return team + ' выбирают одного из своих — их больше (' + Math.max(blue,red) + ' против ' + Math.min(blue,red) + ')';
+}
 const teamLabel = t => `<span class="team team-${t}">${teamName(t)}</span>`;
 const teamOf = id => state.players.find(p => p.id === id)?.team;
 const face = p => `<span class="avatar" aria-hidden="true">${p.emoji}</span>${esc(p.name)}`;

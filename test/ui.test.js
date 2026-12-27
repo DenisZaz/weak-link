@@ -62,7 +62,19 @@ let rounds=0;while(v().phase==='ready'){
  assert(current.includes('Сильное звено') && current.includes('Слабое звено'));
  assert(!total.includes('Сильное звено'));
  tv(g.view('tv'));g.view('tv').players.forEach(p=>player(pview(p.id),p.id));
- if(!v().isFinal){h.chooseWinner({team:rounds%2?'blue':'red'});h.openVoting();
+ if(!v().isFinal){
+ assert.equal(results.includes('data-act="chooseWinner"'),rounds%2===0);
+ if(rounds%2===0)h.chooseWinner({team:'red'});
+ h.openVoting();
+ const target=rounds%2?'blue':'red';
+ assert.equal(v().eliminationTeam,target);
+ const expected=(target==='blue'?'Синие':'Красные')+' выбирают';
+ assert(host(v()).includes(expected));
+ assert(tv(g.view('tv')).includes(expected));
+ for(const p of v().players.filter(p=>p.active)){
+   const screen=player(pview(p.id),p.id);
+   assert(screen.includes(p.team===target?'Ваша команда выбирает':'Вы остаётесь в игре'));
+ }
  a=host(v());assert(a.includes('data-act="eliminate"'));tv(g.view('tv'));
  g.view('tv').players.forEach(p=>player(pview(p.id),p.id));
  h.eliminate({id:v().eligible[0]});host(v());tv(g.view('tv'));h.nextRound();

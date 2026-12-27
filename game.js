@@ -44,7 +44,7 @@ function createGame(initial, now = () => Date.now()) {
   const tally = () => s.options.map((_, i) => Object.values(s.votes).filter(v => v === i).length);
   function pending() { return s.phase === 'ready' && s.options.length && !s.topic; }
   function vote(pid, index) {
-    need(s.phase !== 'eliminatePick', 'Решение принимает победившая команда вслух');
+    need(s.phase !== 'eliminatePick', 'Команда обсуждает исключение вслух');
     need(pending() && byId(pid)?.active, 'Голосование недоступно');
     need(Number.isInteger(index) && s.options[index], 'Нет такой темы');
     s.votes[pid] = index;
@@ -88,6 +88,18 @@ function createGame(initial, now = () => Date.now()) {
     s.seen.push(s.q.q);
   }
   const active = () => s.players.filter(p => p.active);
+  function teamSizes() {
+    const sizes = { blue: 0, red: 0 };
+    for (const p of active()) if (p.team) sizes[p.team]++;
+    return sizes;
+  }
+
+  // При равном составе исключает победитель раунда, иначе — большая команда.
+  function eliminationTeam(sizes = teamSizes()) {
+    if (s.isFinal || !['roundEnd', 'eliminatePick'].includes(s.phase)) return null;
+    if (sizes.blue === sizes.red) return s.winningTeam;
+    return sizes.blue > sizes.red ? 'blue' : 'red';
+  }
   const byId = id => s.players.find(p => p.id === id);
   const need = (cond, msg) => { if (!cond) throw new Error(msg); };
   const freeEmojis = () => EMOJIS.filter(e => !s.players.some(p => p.emoji === e));
@@ -307,7 +319,7 @@ function createGame(initial, now = () => Date.now()) {
     },
     openVoting() {
       need(s.phase === 'roundEnd', 'Сначала доиграйте раунд');
-      need(s.isFinal || s.winningTeam, 'При ничьей сначала определите победившую команду');
+      need(s.isFinal || eliminationTeam(), 'При ничьей сначала определите победившую команду');
       history = [];
       if (s.isFinal) {
         const [a, b] = active();
@@ -318,7 +330,7 @@ function createGame(initial, now = () => Date.now()) {
     eliminate(a) {
       need(s.phase === 'eliminatePick', 'Сначала обсудите решение команды');
       const p = byId(a.id);
-      need(p && p.active && p.team === s.winningTeam, 'Выбыть может только игрок победившей команды');
+      need(p && p.active && p.team === eliminationTeam(), 'Этот игрок не участвует в исключении');
       p.active = false; s.out = a.id; s.phase = 'out';
     },
     nextRound() { need(s.phase === 'out', 'Рано'); prepareRound(); },
@@ -371,13 +383,15 @@ function createGame(initial, now = () => Date.now()) {
     view(role, pid) {
       const open = ['roundEnd', 'eliminatePick', 'out', 'duelPick', 'winner'].includes(s.phase);
       const current = s.phase === 'round' ? account() : s;
+      const sizes = teamSizes();
+      const target = eliminationTeam(sizes);
       const out = {
         phase: s.phase, round: s.round, total: s.total, bank: current.bank, chain: current.chain,
         topic: s.topic, options: s.options, draw: s.draw,
         voted: Object.keys(s.votes).length, counts: s.topic ? tally() : [],
         myChoice: role === 'player' ? s.votes[pid] : undefined,
         teams: s.teams, winningTeam: s.winningTeam, roster: ROSTER,
-        teamSizes: Object.fromEntries(TEAMS.map(t => [t, active().filter(p => p.team === t).length])),
+        teamSizes: sizes, eliminationTeam: target,
         CHAIN, MAX: MAX_BANK, turn: s.turn, turnSeq: s.turnSeq, isFinal: s.isFinal,
         seatOrder: s.seatOrder.slice(),
         nextTurn: s.phase==='round' || s.phase==='ready' ? nextSeat() : null,
@@ -391,7 +405,7 @@ function createGame(initial, now = () => Date.now()) {
             right: p.right, wrong: p.wrong, banked: p.banked,
             totalRight: p.totalRight, totalWrong: p.totalWrong, totalBanked: p.totalBanked } : {}) })),
         duel: s.duel, winner: s.winner, out: s.out,
-        eligible: s.winningTeam ? active().filter(p => p.team === s.winningTeam).map(p => p.id) : [],
+        eligible: target ? active().filter(p => p.team === target).map(p => p.id) : [],
         stronger: open || role === 'host' ? s.stronger : null,
         weaker: open || role === 'host' ? s.weaker : null,
       };

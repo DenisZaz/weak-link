@@ -200,10 +200,10 @@ function render(s) {
     case 'roundEnd':
       h=s.isFinal?`<h1>Финальный раунд окончен</h1><div class="big prize">+${money(s.bank)}</div><p>Банк раунда утроен</p>`:
         `<div class="kicker">Раунд окончен</div><h1>${s.winningTeam?teamName(s.winningTeam)+' победили!':'Ничья команд'}</h1>
-        ${teams(s)}<p class="note">В общий банк <b>+${money(s.bank)}</b></p>`;
+        ${teams(s)}<p class="note">В общий банк <b>+${money(s.bank)}</b> · ${eliminationNote(s)}</p>`;
       break;
     case 'eliminatePick':
-      h=`<h1>${teamName(s.winningTeam)} решают</h1><p>Кто из вашей команды покинет игру?</p>
+      h=`<h1>Кто покинет игру?</h1><p>${eliminationNote(s)}</p>
         ${lineup(s.players.filter(p=>s.eligible.includes(p.id)))}`;
       break;
     case 'out': h=`<div class="big exit">${esc(nameOf(s.out))}</div><h1>Вы — самое слабое звено.</h1><p>Прощайте!</p>`;break;

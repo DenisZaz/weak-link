@@ -57,7 +57,7 @@ test('separate chains, turns, bank with voice, undo and individual totals',()=>{
   assert.equal(g.view('tv').q,undefined);
   assert.equal(g.view('player',who).players.find(p=>p.id===who).totalRight,1);
   h.openVoting();
-  assert.throws(()=>h.eliminate({id:v().players.find(p=>p.team===other).id}),/победившей/);
+  assert.throws(()=>h.eliminate({id:v().players.find(p=>p.team===other).id}),/не участвует/);
   assert.throws(()=>g.vote(who,banker),/вслух/);
   h.eliminate({id:banker}); h.nextRound();
   assert.equal(v().players.find(p=>p.id===who).totalRight,1);
@@ -86,8 +86,12 @@ test('ties, 6→5→4→3→2, old final bank x3 and duel',()=>{
 
     h.go(); assert.equal(advance(200000),true);
     assert.equal(v().winningTeam,null);
-    assert.throws(()=>h.openVoting(),/ничьей/);
-    h.chooseWinner({team:n%2?'blue':'red'});h.openVoting();
+    if(n%2===0) {
+      assert.throws(()=>h.openVoting(),/ничьей/);
+      h.chooseWinner({team:'red'});
+    }
+    h.openVoting();
+    assert.equal(v().eliminationTeam,n%2?'blue':'red');
     assert(v().eligible.length);
     h.eliminate({id:v().eligible[0]});h.nextRound();
   }
@@ -208,31 +212,41 @@ test('manual draft requires all players, supports reassignment and persists',()=
   assert.throws(()=>h.assignTeam({id:'p0',team:null}));
 });
 
-test('fixed teams survive 3 vs 1, an empty team, save/load and the final',()=>{
-  const {h,v,g}=setup();
-  h.autoTeams();
-  const teams=()=>v().players.map(p=>p.team);
-  const original=teams();
-  h.start();
-  for(let n=3;n>=0;n--){
-    assert.deepEqual(v().teamSizes,{blue:3,red:n});
-    assert.deepEqual(teams(),original);
-    assert.throws(()=>h.autoTeams());
-    assert.throws(()=>h.clearTeams());
-    assert.throws(()=>h.assignTeam({id:v().turn,team:null}));
-    h.go();h.endRound();
-    if(n)h.chooseWinner({team:'red'});
-    else assert.equal(v().winningTeam,'blue');
-    h.openVoting();
-    assert(v().eligible.length>0);
-    h.eliminate({id:v().eligible[0]});
-    h.nextRound();
-    g.load(JSON.parse(JSON.stringify(g.dump())));
+test('all 16 team win sequences leave one finalist per team, including after reload',()=>{
+  for(let mask=0;mask<16;mask++){
+    const {h,v,g}=setup();
+    h.autoTeams();
+    const original=v().players.map(p=>p.team);
+    h.start();
+    for(let i=0;i<4;i++){
+      const win=mask & (1<<i)?'blue':'red';
+      const {blue,red}=v().teamSizes;
+      const target=blue===red?win:blue>red?'blue':'red';
+      assert.deepEqual(v().players.map(p=>p.team),original);
+      assert.throws(()=>h.autoTeams());
+      assert.throws(()=>h.clearTeams());
+      assert.throws(()=>h.assignTeam({id:v().turn,team:null}));
+      h.go();
+      cycleTo(h,v,win);h.answer({ok:true});cycleTo(h,v,win);h.bank();
+      h.endRound();
+      assert.equal(v().winningTeam,win);
+      assert.equal(v().eliminationTeam,target);
+      h.openVoting();
+      g.load(JSON.parse(JSON.stringify(g.dump())));
+      const players=v().players.filter(p=>p.active);
+      assert.deepEqual(v().eligible,players.filter(p=>p.team===target).map(p=>p.id));
+      assert.throws(()=>h.eliminate({id:players.find(p=>p.team!==target).id}));
+      h.eliminate({id:v().eligible[0]});
+      assert.deepEqual(v().eligible,[]);
+      h.nextRound();
+    }
+    assert(v().isFinal);
+    assert.deepEqual(v().teamSizes,{blue:1,red:1});
+    assert.equal(v().eliminationTeam,null);
+    assert.deepEqual(v().players.map(p=>p.team),original);
+    h.restart();
+    assert(v().players.every(p=>!p.team));
   }
-  assert(v().isFinal);
-  assert.deepEqual(teams(),original);
-  h.restart();
-  assert(v().players.every(p=>!p.team));
 });
 
 test('seat order is independent of teams, wraps, persists and skips eliminated seats',()=>{

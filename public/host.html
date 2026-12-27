@@ -40,6 +40,7 @@ function roundResult(s) {
   return `<section class="scoreboard hero">
     <div class="scoreline">${['blue','red'].map(t=>`<div class="team-${t}">${teamLabel(t)}<strong>${money(s.teams[t].bank)}</strong></div>`).join('<span class="versus">:</span>')}</div>
     <div class="verdict">${win?icon('cup')+teamName(win)+' победили':'Ничья команд'}</div>
+    <p>${eliminationNote(s)}</p>
     <div class="gain">${s.reason==='max'?'Максимум! · ':''}В общий банк <b>+${money(s.bank)}</b></div></section>`;
 }
 function question(s) {
@@ -264,12 +265,12 @@ function render(s) {
         `<details id="more" ${expanded?'open':''}><summary>Личная статистика</summary>${stats(s)}</details>`+btn('Завершить раунд досрочно','endRound','quiet');
       break;
     case 'roundEnd':
-      h+=roundResult(s)+(!s.isFinal&&!s.winningTeam?card(`<b>Выберите победителя после обсуждения</b><div class="row">${['blue','red'].map(team=>btn(teamLabel(team),'chooseWinner','',{team})).join('')}</div>`):'')+
+      h+=roundResult(s)+(!s.isFinal&&!s.eliminationTeam?card(`<b>Выберите победителя после обсуждения</b><div class="row">${['blue','red'].map(team=>btn(teamLabel(team),'chooseWinner','',{team})).join('')}</div>`):'')+
         stats(s)+(s.canUndo?btn(icon('undo')+'Отменить и вернуться в раунд','undo'):'')+
-        next(s.isFinal?'К финальной дуэли':'Обсудить исключение','openVoting',!s.isFinal&&!s.winningTeam);
+        next(s.isFinal?'К финальной дуэли':'Обсудить исключение','openVoting',!s.isFinal&&!s.eliminationTeam);
       break;
     case 'eliminatePick':
-      h+=card(`<h2>${teamLabel(s.winningTeam)} выбирают</h2><p>Обсудите, кто из команды покинет игру.</p>`)+stats(s)+
+      h+=card(`<h2>Кто покинет игру?</h2><p>${eliminationNote(s)}</p>`)+stats(s)+
         `<div class="picks">${s.eligible.map(id=>btn(who(id)+icon('cross'),'eliminate','danger',{id})).join('')}</div>`;
       break;
     case 'out': h+=card(`<h2>${esc(nameOf(s.out))}, вы — самое слабое звено. Прощайте!</h2>`)+next('Следующий раунд','nextRound');break;
