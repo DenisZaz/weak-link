@@ -7,3 +7,8 @@ node_modules/
 
 questions.themes.local*.txt*
 save.json.tmp
+
+# Local soundtrack
+/180-seconds-round.mp3
+/final-round-sting-bed.mp3
+/voting-bed.mp3

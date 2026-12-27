@@ -52,13 +52,16 @@ function createGame(initial, now = () => Date.now()) {
 
   function blank(players) {
     return { version: 2, topic: null, options: [], played: [], seen: [], draw: false, phase: 'lobby', players, round: 0, total: 0, chain: 0, bank: 0, turn: null,
+      seatOrder: players.map(p=>p.id),
       teams: { blue: { bank: 0, chain: 0 }, red: { bank: 0, chain: 0 } }, winningTeam: null,
       q: null, endsAt: 0, left: 0, paused: false, votes: {}, stronger: null, weaker: null,
       isFinal: false, duel: null, winner: null, last: null, via: null, out: null,
       reason: null, leftover: 0, turnSeq: 0, turnAt: 0, voiceSeq: -1, voiceN: 0, voicePhrase: '' };
   }
   function reset(keepPlayers) {
+    const seats = keepPlayers && s ? s.seatOrder.slice() : [];
     s = blank(keepPlayers && s ? s.players.map(p => fresh(p.id, p.name, p.emoji)) : []);
+    s.seatOrder = seats;
     history = [];
   }
   function fresh(id, name, emoji) {
@@ -100,6 +103,7 @@ function createGame(initial, now = () => Date.now()) {
     need(!emoji || !s.players.some(p => p.emoji === emoji), 'Этот смайлик уже занят');
     if (!emoji) { const free = freeEmojis(); emoji = free[Math.floor(Math.random() * free.length)]; }
     s.players.push(fresh(id, name, emoji));
+    s.seatOrder.push(id);
   }
 
   function ranking() {
@@ -110,23 +114,20 @@ function createGame(initial, now = () => Date.now()) {
 
   function newTurn() { s.turnSeq++; s.turnAt = now(); }
 
+  const duration = () => s.isFinal ? MIN_SEC : Math.max(MIN_SEC, FIRST_ROUND_SEC - STEP_SEC * (s.round - 1));
   function prepareRound() {
     s.round++;
     s.isFinal = active().length === 2;
     s.chain = 0; s.bank = 0; s.teams = { blue: { bank: 0, chain: 0 }, red: { bank: 0, chain: 0 } };
     s.winningTeam = null; s.stronger = null; s.weaker = null; s.q = null; s.votes = {}; s.last = null; s.via = null; s.out = null;
     s.reason = null; s.leftover = 0; history = [];
-    s.left = Math.max(MIN_SEC, FIRST_ROUND_SEC - STEP_SEC * (s.round - 1));
-    if (s.isFinal) s.left = MIN_SEC;
+    s.left = duration();
     s.paused = false;
-    // начинает сильное звено прошлого раунда (если выбыло, то следующее)
-    let starter;
-    if (s.round === 1) starter = active().slice().sort((a, b) => a.name.localeCompare(b.name, 'ru'))[0];
-    else starter = ranking()[0];
-    s.turn = starter.id; newTurn();
-    active().forEach((p, i) => {
+    // В первом раунде начинает место №1, затем сильнейший из оставшихся.
+    s.turn = s.round === 1 ? s.seatOrder[0] : ranking()[0].id;
+    newTurn();
+    active().forEach(p => {
       p.right = 0; p.wrong = 0; p.banked = 0;
-      p.team = s.isFinal ? null : TEAMS[i % 2];
     });
     s.phase = 'ready';
     offerTopics();
@@ -141,6 +142,9 @@ function createGame(initial, now = () => Date.now()) {
       s.bank = s.teams[a].bank + s.teams[b].bank;
       s.winningTeam = s.teams[a].bank === s.teams[b].bank ? null
         : s.teams[a].bank > s.teams[b].bank ? a : b;
+      // При 3:0 даже с нулевым банком исключение обсуждает оставшаяся команда.
+      const remainingTeams = new Set(active().map(p=>p.team));
+      if (remainingTeams.size === 1) s.winningTeam = active()[0].team;
     }
     s.total += s.bank;
     s.phase = 'roundEnd'; s.reason = reason || 'time';
@@ -168,10 +172,12 @@ function createGame(initial, now = () => Date.now()) {
     addToBank(byId(s.turn), sum);
   }
 
+  function nextSeat() {
+    const ids = s.seatOrder.filter(id=>byId(id).active);
+    return ids[(ids.indexOf(s.turn)+1) % ids.length];
+  }
   function passTurn() {
-    const list = s.players.filter(p => p.active);
-    const i = list.findIndex(p => p.id === s.turn);
-    s.turn = list[(i + 1) % list.length].id;
+    s.turn = nextSeat();
     newTurn();
   }
 
@@ -182,22 +188,45 @@ function createGame(initial, now = () => Date.now()) {
     return false;
   }
 
+  function requireDraft() {
+    need(s.phase === 'lobby', 'После начала игры составы команд зафиксированы');
+    need(s.players.length === ROSTER.length, 'Нужны все шесть участников');
+  }
+
   const host = {
     addPlayer(a) { addPlayer(a.id, a.name, a.emoji); },
     removePlayer(a) {
       need(s.phase === 'lobby', 'Удалять можно только до начала');
       s.players = s.players.filter(p => p.id !== a.id);
+      s.seatOrder = s.seatOrder.filter(id=>id!==a.id);
+    },
+    moveSeat(a) {
+      requireDraft();
+      const from=s.seatOrder.indexOf(a.id);
+      need(from>=0 && Number.isInteger(a.to) && a.to>=0 && a.to<s.seatOrder.length, 'Неверное место');
+      s.seatOrder.splice(from,1);
+      s.seatOrder.splice(a.to,0,a.id);
     },
     start() {
-      need(s.phase === 'lobby', 'Игра уже идёт');
-      need(s.players.length === ROSTER.length, 'Нужны все шесть участников');
+      requireDraft();
+      need(active().every(p => TEAMS.includes(p.team)), 'Распределите всех игроков');
+      need(TEAMS.every(t=>active().filter(p=>p.team===t).length===ROSTER.length/2),
+        'Распределите игроков поровну — по три в каждую команду');
       s.round = 0; prepareRound();
     },
     assignTeam(a) {
-      need(s.phase === 'ready' && !s.isFinal, 'Команды выбираются перед раундом');
+      requireDraft();
       const p = byId(a.id);
-      need(p && p.active && TEAMS.includes(a.team), 'Неверная команда');
+      need(p && p.active && (a.team === null || TEAMS.includes(a.team)), 'Неверная команда');
       p.team = a.team;
+    },
+    autoTeams() {
+      requireDraft();
+      shuffle(active()).forEach((p,i) => { p.team = TEAMS[i % 2]; });
+    },
+    clearTeams() {
+      requireDraft();
+      active().forEach(p=>{p.team=null;});
     },
     revealTopic(a = {}) {
       need(pending(), 'Тема уже определена');
@@ -215,11 +244,6 @@ function createGame(initial, now = () => Date.now()) {
     go() {
       need(!pending(), 'Сначала откройте тему');
       need(s.phase === 'ready', 'Раунд сейчас не начать');
-      if (!s.isFinal) {
-        const counts = TEAMS.map(t => active().filter(p => p.team === t).length);
-        need(counts.every(n => n > 0) && Math.abs(counts[0] - counts[1]) <= 1,
-          'Распределите игроков поровну (разница не больше одного)');
-      }
       s.phase = 'round'; s.endsAt = now() + s.left * 1000; history = [];
       newTurn(); nextQuestion();
     },
@@ -242,6 +266,13 @@ function createGame(initial, now = () => Date.now()) {
       need(account().chain > 0, 'В цепочке этой команды пока пусто');
       snapshot(); s.voiceSeq = s.turnSeq; s.voiceN++; s.voicePhrase = String(a.phrase || '').slice(0, 80); doBank('voice');
     },
+    voiceAnswer(a) {
+      need(a.seq === s.turnSeq, 'Ход уже сменился');
+      const ok = require('./public/voice').verdict(a.phrase);
+      need(ok !== null, 'Неизвестная оценка');
+      if (s.phase === 'duel') host.duelAnswer({ ok });
+      else host.answer({ ok });
+    },
     answer(a) {
       need(s.phase === 'round' && !s.paused, 'Нет активного раунда');
       snapshot();
@@ -262,13 +293,16 @@ function createGame(initial, now = () => Date.now()) {
       const keep = ended ? { endsAt: now() + s.leftover * 1000, paused: false, left: s.leftover }
         : { endsAt: s.endsAt, paused: s.paused, left: s.left };
       const snap = JSON.parse(history.pop());
+      const seq = s.turnSeq;
       s = snap.s;
+      s.turnSeq = seq;
+      newTurn();
       Object.assign(s, keep);
     },
     endRound() { need(s.phase === 'round', 'Нет активного раунда'); endRound('manual'); },
     chooseWinner(a) {
       need(s.phase === 'roundEnd' && !s.isFinal && !s.winningTeam, 'Нет ничьей команд');
-      need(TEAMS.includes(a.team), 'Неверная команда');
+      need(TEAMS.includes(a.team) && active().some(p=>p.team===a.team), 'Неверная команда');
       s.winningTeam = a.team;
     },
     openVoting() {
@@ -291,7 +325,7 @@ function createGame(initial, now = () => Date.now()) {
     duelStart(a) {
       need(s.phase === 'duelPick', 'Дуэль не начата');
       need(a.id === s.duel.a || a.id === s.duel.b, 'Нет такого финалиста');
-      s.duel.turn = a.id; s.phase = 'duel'; nextQuestion();
+      s.duel.turn = a.id; s.phase = 'duel'; newTurn(); nextQuestion();
     },
     duelAnswer(a) {
       need(s.phase === 'duel', 'Дуэль не идёт');
@@ -310,7 +344,7 @@ function createGame(initial, now = () => Date.now()) {
       }
       if (win) { s.winner = win; s.phase = 'winner'; s.q = null; return; }
       d.turn = d.turn === d.a ? d.b : d.a;
-      nextQuestion();
+      newTurn(); nextQuestion();
     },
     restart() { reset(true); },
     wipe() { reset(false); },
@@ -345,6 +379,9 @@ function createGame(initial, now = () => Date.now()) {
         teams: s.teams, winningTeam: s.winningTeam, roster: ROSTER,
         teamSizes: Object.fromEntries(TEAMS.map(t => [t, active().filter(p => p.team === t).length])),
         CHAIN, MAX: MAX_BANK, turn: s.turn, turnSeq: s.turnSeq, isFinal: s.isFinal,
+        seatOrder: s.seatOrder.slice(),
+        nextTurn: s.phase==='round' || s.phase==='ready' ? nextSeat() : null,
+        durationMs: duration() * 1000,
         paused: s.paused, last: s.last, via: s.via, reason: s.reason, voiceN: s.voiceN, voicePhrase: s.voicePhrase,
         emojis: EMOJIS, qCount: questions.length,
         leftMs: s.phase === 'round' && !s.paused ? Math.max(0, s.endsAt - now()) : s.left * 1000,
@@ -373,6 +410,20 @@ function createGame(initial, now = () => Date.now()) {
         history = []; return;
       }
       s = Object.assign(blank([]), d.s); history = [];
+      // В сохранениях до появления рассадки ход шёл по порядку регистрации.
+      if (!Array.isArray(s.seatOrder) || s.seatOrder.length!==s.players.length ||
+          new Set(s.seatOrder).size!==s.players.length || !s.seatOrder.every(byId)) {
+        s.seatOrder=s.players.map(p=>p.id);
+      }
+      // Старые сохранения между раундами могли быть без составов.
+      // Сохраняем назначенные команды и заполняем только пропуски.
+      if (s.phase === 'ready' && !s.isFinal) {
+        for (const p of active().filter(p=>!p.team)) {
+          const blue=active().filter(x=>x.team==='blue').length;
+          const red=active().filter(x=>x.team==='red').length;
+          p.team=blue<=red?'blue':'red';
+        }
+      }
       const all = topics();
       if (s.topic && !all.includes(s.topic)) s.topic = null;
       if (s.phase === 'ready' && (!d.s.options || !s.options.length || s.options.some(t => !all.includes(t)))) offerTopics();

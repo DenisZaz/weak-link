@@ -1,72 +1,30 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Слабое звено — экран</title><link rel="stylesheet" href="/common.css">
-<style>
-body{font-size:2.2vh;height:100vh;overflow:hidden}
-#app{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:2vh 3vw;text-align:center}
-h1{font-size:6vh}h2{font-size:4.5vh}.huge{font-size:14vh;font-weight:800;font-variant-numeric:tabular-nums}
-.stage{display:grid;grid-template-columns:28vw 1fr;gap:4vw;width:100%;align-items:center}
-.ladder{display:flex;flex-direction:column-reverse;gap:1vh}
-.step{border:2px solid #2a3970;border-radius:999px;padding:1vh;font-size:3.6vh;font-weight:700;background:#0d1736}
-.step.done{background:#1d3a8a;border-color:#6d8cff}.step.next{border-color:#ffd15c;box-shadow:0 0 2vh #ffd15c88}
-.players{display:flex;flex-wrap:wrap;justify-content:center;gap:1.5vh}
-.p{border:2px solid #2a3970;border-radius:2vh;padding:1.5vh 2vw;background:#0d1736;font-size:3.2vh;font-weight:700}
-.p.turn{border-color:#ffd15c;background:#4a3800}.p.off{opacity:.3;text-decoration:line-through}
-.p small{display:block;font-size:2vh;font-weight:400}
-.em{font-size:1.35em;margin-right:.3em;vertical-align:-.08em}
-.bar{height:1.6vh;background:#0d1736;border:1px solid #2a3970;border-radius:9px;overflow:hidden;width:34vw;margin:0 auto}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd15c,#ff9d3c)}
-#qr{background:#fff;padding:1.5vh;border-radius:2vh}#qr svg{display:block;width:30vh;height:30vh}
-#ctl{position:fixed;right:1vw;bottom:1vh;display:flex;gap:1vw}
-#ctl button{width:auto;font-size:2vh;padding:1vh 2vh}
-#mic{position:fixed;left:1vw;bottom:1.4vh;font-size:1.9vh;color:#8d9bc4;max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#mic.on{color:#4ee08a}#mic.bad{color:#ff5b6e}#mic.hit{color:#ffd15c;font-weight:700}
-.flash-right{animation:g .6s}.flash-wrong{animation:r .6s}.flash-bank{animation:y .6s}
-@keyframes g{0%{background:#12773f}}@keyframes r{0%{background:#97202f}}@keyframes y{0%{background:#8a6400}}
-
-.team-stage{display:grid;grid-template-columns:1fr .85fr 1fr;width:100%;gap:2vw;align-items:center}
-.team-panel{border-radius:2vh;padding:1.5vh;min-width:0}
-.team-panel .ladder{gap:.65vh}.team-panel .step{font-size:2.4vh;padding:.55vh}
-.team-panel .players{gap:.5vh}.team-panel .p{font-size:2.2vh;padding:.7vh .8vw}
-.team-panel h2{font-size:3.3vh}.team-panel .team-money{font-size:5.8vh}
-.team-middle .huge{font-size:12vh}.team-middle h1{font-size:5vh;overflow-wrap:anywhere}
-.team-summary{display:grid;grid-template-columns:1fr 1fr;gap:3vw;width:90%}
-.team-summary .team-panel{padding:2vh}
-#app{padding-bottom:7vh}
-#app .brand{font-size:min(9vh,7.5vw);margin-bottom:4vh}
-.lobby{display:grid;grid-template-columns:auto 1fr;width:min(90vw,146vh);align-items:stretch;gap:3vh}
-.lobby section{padding:3vh;border-radius:3vh;display:grid;align-content:center;justify-items:center;gap:1vh}
-.lobby #qr{padding:.8vh}
-.lobby .prompt,.lobby .roster{width:100%;font-size:min(3.2vh,2.1vw);gap:1.5vh}
-.lobby .prompt{margin-bottom:1vh;font-size:min(4vh,2.7vw)}
-.seat{cursor:default;border-radius:2vh}
-#ctl button{border-radius:99px;background:#ffffff0b}
-.team-panel{padding:2vh;border-radius:3vh;box-shadow:0 2vh 6vh #0004}
-.team-panel .team-money{color:white;line-height:1.15;margin:1vh 0 2vh}
-.team-panel h2{color:var(--accent)}
-.step,.p{background:#100e246e;border:1px solid var(--edge)}
-.step.done{background:var(--accent,#ac90ff);border-color:transparent;color:var(--ink)}
-.step.next,.p.turn{border-color:var(--lime);box-shadow:0 0 2vh #baff4925}
-.p.turn{background:var(--lime);color:var(--ink)}
-.team-panel .step{border-radius:1.1vh}
-.team-middle{display:grid;gap:1vh}
-.team-middle .huge{font-size:min(12vh,9vw);line-height:1.1}
-.team-middle h2{font-size:3vh}
-.team-middle .dim{margin-top:2vh}
-.round-tag{font-size:2.4vh;text-transform:uppercase;letter-spacing:.14em}
-@media(max-aspect-ratio:5/4){
- .lobby{grid-template-columns:1fr;width:min(95vw,62vh)}
- .lobby #qr svg{width:22vh;height:22vh}
- .lobby .roster,.lobby .prompt{font-size:min(2.3vh,3.8vw)}
- .team-stage{grid-template-columns:1fr 1fr}.team-middle{grid-column:1/-1;grid-row:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center}.team-middle .dim,.team-middle p{display:none}
- .team-middle h1{font-size:3vh}.team-panel{padding:1vh}
- #ctl button{font-size:1.5vh}#mic{bottom:6vh}
-}
-</style></head><body><div id="app"></div>
+<link rel="stylesheet" href="/studio.css"></head><body><div id="app"></div>
 <div id="mic"></div>
-<div id="ctl"><button id="snd">🔈 Включить звук</button><button id="micbtn">🎤 Включить микрофон</button></div>
-<script src="/qr.js"></script><script src="/voice.js"></script><script src="/common.js"></script><script>
+<div id="ctl"><button id="snd">Включить звук</button><button id="music-open" aria-haspopup="dialog">♫ Музыка</button><button id="micbtn">Включить микрофон</button><button id="full" title="На весь экран" aria-label="Полноэкранный режим"></button></div>
+<dialog id="music-panel" aria-labelledby="music-title">
+  <div class="spread"><h2 id="music-title">Музыка раундов</h2><button id="music-close" aria-label="Закрыть">✕</button></div>
+  <p>Музыка из папки игры включается вместе со звуком ТВ. Для обычных раундов можно выбрать свои записи.</p>
+  <button class="primary" id="music-start">Включить звук</button>
+  <label class="btn">Выбрать свои записи<input type="file" id="tracks" multiple accept="audio/*"></label>
+  <div id="track-list"></div>
+  <div id="music-state" role="status">Нажмите «Включить звук»</div>
+  <label class="spread">Фоновая музыка<input type="checkbox" checked id="music-enabled"></label>
+  <label for="volume" class="spread">Громкость <b id="volume-label"></b></label>
+  <input type="range" min="0" max="100" value="22" id="volume">
+  <button id="forget" class="quiet" hidden>Убрать свои записи</button>
+</dialog>
+<script src="/qr.js"></script><script src="/voice.js"></script><script src="/common.js"></script><script src="/music.js"></script><script>
 let audio = null, prevKey = '', lastTick = 0;
-$('#snd').onclick = () => { audio = new AudioContext(); $('#snd').remove(); beep(660, .15); };
+function enableSound(){
+  if(!audio)audio=new AudioContext();
+  $('#snd')?.remove();
+  $('#music-start')?.remove();
+  roundMusic.enable(audio);
+}
+$('#snd').onclick = () => { enableSound(); beep(660, .15); };
+$('#music-start').onclick = enableSound;
 function beep(freq, dur, type = 'sine', delay = 0) {
   if (!audio) return;
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
@@ -98,7 +56,7 @@ $('#micbtn').onclick = startMic;
 function spawn() {
   rec = new SR();
   rec.lang = 'ru-RU'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
-  rec.onstart = () => { latestText = {}; base = {}; retryMs = 300; setMic('🎤 слушаю', 'on'); };
+  rec.onstart = () => { latestText = {}; base = {}; nextFinal = 0; retryMs = 300; setMic('🎤 слушаю', 'on'); };
   rec.onresult = onResult;
   rec.onerror = e => {
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { micWanted = false; setMic('🎤 нет доступа к микрофону, разрешите его в браузере', 'bad'); }
@@ -117,17 +75,30 @@ function windowTokens() {
   return Object.keys(latestText).map(Number).sort((a, b) => a - b)
     .flatMap(i => Voice.tokens(latestText[i]).slice(base[i] || 0));
 }
+let nextFinal = 0;
 function onResult(e) {
+  let phrase = null;
   let hit = false;
   for (let i = e.resultIndex; i < e.results.length; i++) {
     const r = e.results[i], alts = [];
     for (let k = 0; k < r.length; k++) alts.push(r[k].transcript);
     latestText[i] = alts[0];
     heard = alts[0].trim();
+    // Промежуточное «верно» может ещё превратиться в «неверно».
+    if (r.isFinal && i >= nextFinal) {
+      nextFinal = i + 1;
+      if (!base[i] && Voice.verdict(heard) !== null) phrase = heard;
+    }
     if (alts.some(Voice.hasBank)) hit = true;
   }
   if (hit) { setMic('🎤 услышал «банк»', 'hit'); setTimeout(() => { if ($('#mic').textContent.includes('услышал')) setMic('🎤 слушаю: «' + heard + '»', 'on'); }, 1500); }
   else setMic('🎤 слушаю: «' + heard + '»', 'on');
+  if (phrase && state && (state.phase === 'duel' || (state.phase === 'round' && !state.paused))) {
+    api({ type: 'voiceAnswer', seq: state.turnSeq, phrase }).then(result => {
+      if (result) setMic('🎤 Засчитано: «' + phrase + '»', 'hit');
+    });
+    return;
+  }
   if (!canFire()) return;
   const toks = windowTokens(), res = Voice.analyze(toks, turnName());
   if (res.closed) { winClosed = true; return; }      // ведущий уже читает вопрос
@@ -139,24 +110,13 @@ function onResult(e) {
   }
 }
 function trackWindow(s) {      // при каждой смене хода открываем новое окно
-  if (s.phase === 'round' && !s.paused && s.turnSeq !== winSeq) {
+  if ((s.phase === 'round' || s.phase === 'duel') && s.turnSeq !== winSeq) {
     winSeq = s.turnSeq; winClosed = false;
     base = {}; for (const i in latestText) base[i] = Voice.tokens(latestText[i]).length;
   }
 }
 
 /* ---------- Экран ---------- */
-const face = p => `<span class="em">${p.emoji}</span>${esc(p.name)}`;
-function chips(s, extra = () => '') {
-  return `<div class="players">${s.players.map(p => `<div class="p ${p.active ? (p.team ? 'team-' + p.team : '') : 'off'} ${p.id === s.turn && s.phase === 'round' ? 'turn' : ''}">${face(p)}${extra(p)}</div>`).join('')}</div>`;
-}
-function teamPanel(s, t, ladder = false) {
-  const b = s.teams[t];
-  return `<div class="team-panel team-${t}"><h2>${teamLabel(t)}</h2><div class="team-money gold">${money(b.bank)}</div>
-    ${ladder ? `<div class="ladder">${s.CHAIN.map((v, i) => `<div class="step ${i < b.chain ? 'done' : ''} ${i === b.chain ? 'next' : ''}">${money(v)}</div>`).join('')}</div>` : ''}
-    <div class="players" style="margin-top:1vh">${s.players.filter(p => p.active && p.team === t).map(p =>
-      `<div class="p team-${t} ${p.id === s.turn && s.phase === 'round' ? 'turn' : ''}">${face(p)}</div>`).join('')}</div></div>`;
-}
 function sounds(s) {
   const key = s.players.length + s.phase + s.chain + s.bank + JSON.stringify(s.teams) + s.turn + s.last + (s.duel ? JSON.stringify(s.duel.marks) : '');
   if (key === prevKey) return; const first = !prevKey; prevKey = key;
@@ -173,62 +133,91 @@ function sounds(s) {
   if (s.phase === 'round' && s.last) { document.body.classList.remove('flash-right', 'flash-wrong', 'flash-bank');
     void document.body.offsetWidth; document.body.classList.add('flash-' + s.last); }
 }
-function render(s) {
-  if (s.phase === 'ready' && s.topic && prevKey !== 'topic:' + s.round) {
-    [440, 554, 659, 880].forEach((f,i) => beep(f,.28,'sine',i*.09));
-    prevKey = 'topic:' + s.round;
-  } else if (s.phase !== 'ready' || !s.topic) sounds(s);
-  trackWindow(s);
-  let h = '';
-  if (s.phase === 'lobby') {
-    const qr = qrcode(0, 'M'); qr.addData(s.url); qr.make();
-    h = `<h1 class="brand"><span class="linkmark" aria-hidden="true"></span>Слабое <em>звено</em></h1>
-      <div class="lobby">
-        <section><div id="qr">${qr.createSvgTag({ scalable: true, margin: 8 })}</div>
-        </section>
-        <section><div class="prompt">В игре <small>${s.players.length} / ${s.roster.length}</small></div>
-        <div class="roster">${s.roster.map(n => {
-          const p = s.players.find(x => x.name === n);
-          return `<div class="seat ${p ? 'present' : ''}"><span class="badge">${p?.emoji || esc(n[0])}</span>${esc(n)}<i>${p ? '✓' : ''}</i></div>`;
-        }).join('')}</div></section>
-      </div>`;
-  } else if (s.phase === 'ready' && s.options.length) {
-    h = `<div class="round-tag">Раунд ${s.round}</div>` + topicCards(s, 'tv');
-    if (s.topic) h += `<div class="team-summary">${teamPanel(s, 'blue')}${teamPanel(s, 'red')}</div><p>Начинает ${esc(nameOf(s.turn))}</p>`;
-  } else if (s.phase === 'ready') {
-    h = `<h1>${s.isFinal ? 'Финальный раунд · банк ×3' : 'Раунд ' + s.round}</h1><div class="huge clock"></div>
-      <h2>Начинает ${esc(nameOf(s.turn))}</h2>${s.isFinal ? chips(s) : `<div class="team-summary">${teamPanel(s, "blue")}${teamPanel(s, "red")}</div>`}`;
-  } else if (s.phase === 'round' && !s.isFinal) {
-    h = `<h3 class="round-tag">Раунд ${s.round} · ${topicLabel(s.topic || 'Микс')}</h3><div class="team-stage">${teamPanel(s, 'blue', true)}<div class="team-middle">
-      <div class="huge clock"></div><p class="dim">${s.paused ? 'ПАУЗА' : 'отвечает'}</p><h1 class="gold">${esc(nameOf(s.turn))}</h1>
-      <h2>${teamName(teamOf(s.turn))}</h2><p class="dim">Можно подсказывать своим</p>
-      <p>Общий банк: ${money(s.total)}</p></div>${teamPanel(s, 'red', true)}</div>`;
-  } else if (s.phase === 'round') {
-    h = `<div class="stage"><div class="ladder">${s.CHAIN.map((v, i) =>
-        `<div class="step ${i < s.chain ? 'done' : ''} ${i === s.chain ? 'next' : ''}">${money(v)}</div>`).join('')}</div>
-      <div><div class="huge clock"></div><p class="dim">${s.paused ? 'ПАУЗА' : 'отвечает'}</p><h1 class="gold">${esc(nameOf(s.turn))}</h1>
-      <h2 style="margin:3vh 0 1vh">Банк: ${money(s.bank)} <span class="dim">из ${money(s.MAX)}</span></h2>
-      <div class="bar" style="margin-bottom:3vh"><i style="width:${Math.min(100, s.bank / s.MAX * 100)}%"></i></div>${chips(s)}</div></div>`;
-  } else if (s.phase === 'roundEnd') {
-    h = s.isFinal
-      ? `<h1>${s.reason === 'max' ? '🎉 Максимум банка!' : 'Раунд окончен'}</h1><p class="dim">в банк раунда</p><div class="huge gold">${money(s.bank)}</div><h2>Общий банк: ${money(s.total)}</h2>`
-      : `<h1>Раунд окончен</h1><div class="team-summary">${teamPanel(s, 'blue')}${teamPanel(s, 'red')}</div>
-        <h2 class="gold">${s.winningTeam ? teamLabel(s.winningTeam) + ' победили!' : 'Ничья команд'}</h2>
-        <p>В общий банк: ${money(s.bank)} · Всего: ${money(s.total)}</p>`;
-  } else if (s.phase === 'eliminatePick') {
-    h = `<h1 class="gold">${teamLabel(s.winningTeam)} победили</h1><h2>Кого из своей команды вы исключаете?</h2>
-      <div class="players">${s.players.filter(p => s.eligible.includes(p.id)).map(p => `<div class="p team-${p.team}">${face(p)}</div>`).join('')}</div>
-      <p class="dim">Команда обсуждает решение вслух</p>`;
-  } else if (s.phase === 'out') {
-    h = `<div class="huge red">${esc(nameOf(s.out))}</div><h1>Вы — самое слабое звено.<br>Прощайте!</h1>`;
-  } else if (s.phase === 'duelPick' || s.phase === 'duel') {
-    h = `<h1 class="gold">Финальная дуэль</h1><h2>Банк: ${money(s.total)}</h2>` + [s.duel.a, s.duel.b].map(id =>
-      `<div class="p ${s.duel.turn === id ? 'turn' : ''}" style="min-width:50vw">${esc(nameOf(id))}<div style="font-size:5vh;letter-spacing:1vw">${
-        s.duel.marks[id].map(m => m ? '🟢' : '🔴').join('') + '⚪'.repeat(Math.max(0, 5 - s.duel.marks[id].length))}</div></div>`).join('');
-  } else if (s.phase === 'winner') {
-    h = `<h1>Победитель</h1><div class="huge gold">🏆 ${esc(nameOf(s.winner))}</div><h2>Выигрыш: ${money(s.total)}</h2><p>С Новым годом!</p>`;
-  }
-  $('#app').innerHTML = h;
+function lineup(list,turn) {
+  return `<div class="lineup">${list.map(p=>`<b class="${p.id===turn?'current':''}">${face(p)}</b>`).join('')}</div>`;
 }
-connect('role=tv', render);
+function teamPanel(s,t,playing=false) {
+  const b=t==='final'?s:s.teams[t];
+  const active=playing&&(t==='final'||teamOf(s.turn)===t);
+  const players=s.players.filter(p=>p.active&&(t==='final'||p.team===t));
+  return `<section class="panel team-${t} ${active?'active':''} ${s.winningTeam===t?'won':''}">
+    <h2>${t==='final'?'Банк раунда':teamLabel(t)}</h2>
+    ${s.phase!=='ready'?`<strong>${money(b.bank)}</strong>`:''}
+    ${playing?`<div class="ladder">${s.CHAIN.map((v,i)=>`<div class="step ${i<b.chain?'done':''} ${i===b.chain?'next':''}">
+    <small>0${i+1}</small><b>${money(v)}</b>${i<b.chain?icon('check'):''}</div>`).join('')}</div>`:''}
+    ${players.length?lineup(players,playing?s.turn:null):'<span class="waiting">Команда выбыла</span>'}
+  </section>`;
+}
+const teams = s=>`<div class="team-summary">${teamPanel(s,'blue')}${teamPanel(s,'red')}</div>`;
+function middle(s) {
+  return `<section class="middle">
+    <div class="dial"><div class="ticks"></div><div class="clock"></div>
+      <div class="kicker">${s.paused?'Пауза':'Осталось'}</div></div>
+    <div class="turnbox team-${s.isFinal?'final':teamOf(s.turn)}">
+      <div class="kicker">${s.paused?'Пауза':'Отвечает'}</div>
+      <h1>${who(s.turn)}</h1>
+      <div class="up-next">Дальше · ${esc(nameOf(s.nextTurn))}</div>
+    </div></section>`;
+}
+function lobby(s) {
+  const qr=qrcode(0,'M');qr.addData(s.url);qr.make();
+  return `<div class="intro">${brand}</div>
+    <div class="lobby">
+      <section id="qr">${qr.createSvgTag({scalable:true,margin:8})}</section>
+      <section class="cast">
+        <h2>В игре <span>${s.players.length} / ${s.roster.length}</span></h2>
+        <div class="roster">${s.roster.map(n=>{
+          const p=s.players.find(x=>x.name===n);
+          return `<div class="seat ${p?'present':''}"><span class="avatar">${p?p.emoji:esc(n[0])}</span>${esc(n)}${p?icon('check'):''}</div>`;
+        }).join('')}</div>
+      </section>
+    </div>`;
+}
+function render(s) {
+  if(typeof roundMusic!=='undefined')roundMusic.sync(s);
+  if(s.phase==='ready'&&s.topic&&prevKey!=='topic:'+s.round) {
+    [440,554,659,880].forEach((f,i)=>beep(f,.28,'sine',i*.09));
+    prevKey='topic:'+s.round;
+  } else if(s.phase!=='ready'||!s.topic)sounds(s);
+  trackWindow(s);
+  const subtitle=s.duel?'Дуэль':s.isFinal?'Финал · ×3':'Раунд '+s.round;
+  const header=`<header class="ribbon">${brand}<div class="stage-title">${subtitle}</div>
+    <div class="pool">${icon('coin')}Общий банк <b>${money(s.total)}</b></div></header>`;
+  let h='';
+  switch(s.phase) {
+    case 'lobby': h=lobby(s);break;
+    case 'ready':
+      h=s.options.length?topicCards(s,'tv'):`<h1>${s.isFinal?'Финальный раунд':'Раунд '+s.round}</h1><div class="big clock"></div>`;
+      if(s.topic||!s.options.length)h+=(s.isFinal?lineup(s.players.filter(p=>p.active)):teams(s))+
+        `<p class="note">Начинает <b>${esc(nameOf(s.turn))}</b></p>`;
+      break;
+    case 'round':
+      h=`<h2 class="theme">${s.isFinal?'Банк раунда ×3':topicLabel(s.topic||'Микс')}</h2>
+        <div class="team-stage ${s.isFinal?'final':''}">
+        ${teamPanel(s,s.isFinal?'final':'blue',true)}${middle(s)}
+        ${s.isFinal?'':teamPanel(s,'red',true)}</div>`;
+      break;
+    case 'roundEnd':
+      h=s.isFinal?`<h1>Финальный раунд окончен</h1><div class="big prize">+${money(s.bank)}</div><p>Банк раунда утроен</p>`:
+        `<div class="kicker">Раунд окончен</div><h1>${s.winningTeam?teamName(s.winningTeam)+' победили!':'Ничья команд'}</h1>
+        ${teams(s)}<p class="note">В общий банк <b>+${money(s.bank)}</b></p>`;
+      break;
+    case 'eliminatePick':
+      h=`<h1>${teamName(s.winningTeam)} решают</h1><p>Кто из вашей команды покинет игру?</p>
+        ${lineup(s.players.filter(p=>s.eligible.includes(p.id)))}`;
+      break;
+    case 'out': h=`<div class="big exit">${esc(nameOf(s.out))}</div><h1>Вы — самое слабое звено.</h1><p>Прощайте!</p>`;break;
+    case 'duelPick':case 'duel':
+      h=`<h1>Финальная дуэль</h1>${duelBoard(s)}<p class="note">${s.duel.turn?'Отвечает':'Первого игрока выбирает'} <b>${esc(nameOf(s.duel.turn||s.stronger))}</b></p>`;
+      break;
+    case 'winner': h=`<div class="prize">${icon('cup')}</div><div class="kicker">Победитель</div>
+      <h1 class="big">${esc(nameOf(s.winner))}</h1><h2 class="prize">Выигрыш · ${money(s.total)}</h2>`;break;
+  }
+  $('#app').innerHTML=(s.phase==='lobby'?'':header)+`<main class="scene ${s.phase}">${h}</main>`;
+}
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+$('#snd').innerHTML=icon('sound')+'Включить звук';
+$('#micbtn').innerHTML=icon('mic')+'Включить микрофон';
+$('#full').innerHTML=icon('full');
+connect('role=tv',render);
 </script></body></html>

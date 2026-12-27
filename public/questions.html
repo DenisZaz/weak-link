@@ -16,7 +16,7 @@ button{width:auto;padding:11px 16px}
 h1{font-size:clamp(28px,5vw,46px);line-height:1.15;overflow-wrap:anywhere}
 #summary{margin-top:5px}
 .tools{margin-bottom:20px}
-.tools input{flex:1 1 220px;background:#191730}
+.tools input{flex:1 1 220px;background:var(--field)}
 #gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .tile{--tone:#b89aff;position:relative;overflow:hidden;text-align:left;display:flex;flex-direction:column;align-items:start;gap:6px;isolation:isolate;
  padding:20px;border-radius:22px;border-color:color-mix(in srgb,var(--tone) 40%,transparent);
@@ -55,6 +55,8 @@ dialog input,textarea{font-size:16px}
  article p{grid-row:2;grid-column:1/-1;font-size:16px}
  .tools input{flex-basis:100%}#savebar small{font-size:12px}#savebar{padding:8px}
 }
+input,textarea,select{background:var(--field);color:var(--ink)}
+textarea{resize:vertical;min-height:4.7rem;field-sizing:content;max-height:24rem}
 </style>
 </head>
 <body>

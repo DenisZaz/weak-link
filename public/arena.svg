@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" preserveAspectRatio="none">
+ <defs>
+  <radialGradient id="sky" cx="50%" cy="20%" r="80%">
+   <stop stop-color="#132f78"/><stop offset=".48" stop-color="#071945"/><stop offset="1" stop-color="#03081b"/>
+  </radialGradient>
+  <radialGradient id="aura">
+   <stop stop-color="#e6fcff"/><stop offset=".08" stop-color="#7bdfff"/><stop offset=".26" stop-color="#2277ff" stop-opacity=".85"/><stop offset="1" stop-color="#0744ea" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="light" x2="0" y2="1">
+   <stop stop-color="#c1ebff" stop-opacity=".43"/><stop offset=".24" stop-color="#599aff" stop-opacity=".17"/><stop offset=".93" stop-color="#3773ff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="floor" x2="0" y2="1">
+   <stop stop-color="#1842a8" stop-opacity=".12"/><stop offset="1" stop-color="#0d245d" stop-opacity=".72"/>
+  </linearGradient>
+  <pattern id="screen" width="13" height="13" patternUnits="userSpaceOnUse">
+   <circle cx="6" cy="6" r="1.7" fill="#69aeff" opacity=".27"/>
+  </pattern>
+  <filter id="blur" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="11"/></filter>
+  <filter id="glow" x="-80%" y="-100%" width="260%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>
+  <g id="lamp">
+   <ellipse rx="175" ry="80" fill="url(#aura)"/>
+   <ellipse rx="86" ry="5" fill="url(#aura)"/>
+   <rect x="-16" y="-3" width="32" height="6" rx="3" fill="white"/>
+  </g>
+  <g id="wing">
+   <path d="M-20 240L615 262V610Q195 614-20 710Z" fill="url(#screen)"/>
+   <path d="M0 680L365 900M300 639L620 900M610 620L744 900" stroke="#487cee" opacity=".22"/>
+   <path d="M-20 28Q235 172 800 164M-20 16Q235 161 800 154" stroke="#1954b8"/>
+   <path d="M-20 95Q252 222 800 209" stroke="#3d7cff" stroke-width="8" filter="url(#blur)"/>
+   <path d="M-20 95Q252 222 800 209" stroke="#6dacff" stroke-width="2" opacity=".65"/>
+   <path d="M-20 110Q252 238 800 224" stroke="#5085ff" stroke-width="6" stroke-dasharray="2 9" opacity=".58"/>
+   <g fill="url(#light)" filter="url(#blur)">
+    <path d="M75 132L110 132L716 700H370Z"/>
+    <path d="M306 183L335 183L162 720H-120Z"/>
+    <path d="M376 190L400 190L810 697H520Z"/>
+    <path d="M650 204L667 204L508 746H160Z"/>
+   </g>
+   <use xlink:href="#lamp" transform="translate(88 136) rotate(17)"/>
+   <use xlink:href="#lamp" transform="translate(314 184) rotate(9) scale(.8)"/>
+   <use xlink:href="#lamp" transform="translate(387 192) rotate(6) scale(.75)"/>
+   <use xlink:href="#lamp" transform="translate(658 208) scale(.6)"/>
+  </g>
+ </defs>
+ <rect width="1600" height="900" fill="url(#sky)"/>
+ <ellipse cx="800" cy="900" rx="1450" ry="282" fill="url(#floor)"/>
+ <g fill="none">
+  <use xlink:href="#wing"/><use xlink:href="#wing" transform="translate(1600) scale(-1 1)"/>
+  <g stroke="#2e62df">
+   <ellipse cx="800" cy="900" rx="1450" ry="282"/>
+   <ellipse cx="800" cy="900" rx="1360" ry="264" opacity=".6"/>
+   <ellipse cx="800" cy="900" rx="1280" ry="248" opacity=".38"/>
+   <ellipse cx="800" cy="900" rx="1170" ry="229" stroke-dasharray="3 13" stroke-width="5"/>
+   <ellipse cx="800" cy="926" rx="1000" ry="226" stroke-width="8" filter="url(#glow)"/>
+   <ellipse cx="800" cy="926" rx="1000" ry="226" stroke="#7abaff" stroke-width="2"/>
+   <ellipse cx="800" cy="920" rx="945" ry="201" opacity=".6"/>
+   <ellipse cx="800" cy="900" rx="818" ry="154" stroke-width="2"/>
+   <ellipse cx="800" cy="900" rx="753" ry="138" stroke-width="5" filter="url(#glow)"/>
+  </g>
+ </g>
+ <ellipse cx="800" cy="803" rx="580" ry="78" fill="url(#aura)" opacity=".42"/>
+</svg>

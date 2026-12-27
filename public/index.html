@@ -1,15 +1,16 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Слабое звено</title><link rel="stylesheet" href="/common.css"></head><body>
-<div class="wrap player"><h2 class="brand"><span class="linkmark" aria-hidden="true"></span>Слабое <em>звено</em></h2>
-  <form id="join" class="card hide" style="display:grid;gap:12px">
-    <h3 class="prompt">Кто ты? <small id="joined"></small></h3><div id="roster" class="roster"></div>
+<div class="wrap player"><header id="logo"></header>
+  <form id="join" class="card hide" >
+    <h3 class="prompt">Выберите имя <small id="joined"></small></h3><div id="roster" class="roster"></div>
     <p id="hint" class="prompt"></p>
     <div id="emojis" class="emojis"></div>
-    <button id="joinBtn" class="bank">Войти в игру →</button>
+    <button id="joinBtn" class="primary">Войти в игру →</button>
   </form>
   <div id="app"></div>
 </div>
 <script src="/common.js"></script><script>
+$('#logo').innerHTML = brand;
 let pid = null; try { pid = localStorage.getItem('pid'); } catch {}
 let es = null, chosen = null, name = null;
 
@@ -30,7 +31,7 @@ function showJoin(s) {
       <span class="badge">${player(n)?.emoji || (name === n && chosen) || esc(n[0])}</span>${esc(n)}<i>${name === n ? '✓' : ''}</i></button>`).join('');
   document.querySelectorAll('[data-name]').forEach(b => b.onclick = () => { name = b.dataset.name; showJoin(state); });
   $('#emojis').classList.toggle('hide', !lobby);
-  $('#hint').textContent = lobby ? 'Выбери смайлик' : 'Выбери своё имя, чтобы вернуться в игру';
+  $('#hint').textContent = lobby ? 'Выберите аватар' : 'Выберите своё имя, чтобы вернуться в игру';
   const taken = new Set(s.players.map(p => p.emoji));
   if (chosen && taken.has(chosen)) chosen = null;
   $('#emojis').innerHTML = s.emojis.map(e =>
@@ -46,40 +47,56 @@ $('#join').onsubmit = async e => {
   start();
 };
 
-const msg = (big, small = '') => `<div class="card center"><h2>${big}</h2><p class="dim">${small}</p></div>`;
-
+const msg = (title, help='', cls='')=>`<section class="message ${cls||'card'}"><h2>${title}</h2><p>${help}</p></section>`;
 function render(s) {
-  const me = s.players.find(p => p.id === pid);
-  if (!me) return showJoin(s);          // не вошли, нас удалили или началась новая игра
+  const me=s.players.find(p=>p.id===pid);
+  if(!me)return showJoin(s);
   $('#join').classList.add('hide');
-  let html = `<p class="center dim">Вы: <b>${me.emoji} ${esc(me.name)}</b>${me.team && me.active ? ' · ' + teamLabel(me.team) : ''}</p>`;
-  if (s.phase !== 'lobby') html += `<p class="center dim">Личный счёт: ${me.totalRight} верно · ${me.totalWrong} ошибок · в банк ${money(me.totalBanked)}</p>`;
-  const bankLine = `<div class="card center"><span class="dim">Общий банк</span><h1 class="gold">${money(s.total)}</h1></div>`;
-  if (s.phase === 'round' && s.topic) html += '<p class="topic-name">' + topicLabel(s.topic) + '</p>';
-  if (s.phase === 'winner') html += msg(s.winner === pid ? '🏆 Вы победили!' : 'Победил(а) ' + esc(nameOf(s.winner))) + bankLine;
-  else if (!me.active) html += msg('Вы — самое слабое звено', 'Прощайте! Можно болеть и комментировать.');
-  else if (s.phase === 'lobby') html += msg('Вы в игре', 'Ждём остальных');
-  else if (s.phase === 'ready' && s.options.length && !s.topic) html += topicCards(s, 'player');
-  else if (s.phase === 'ready') html += (s.topic ? topicCards(s, 'player') : '') + msg(s.isFinal ? 'Финальный раунд' : 'Раунд ' + s.round, s.turn === pid ? 'Вы начинаете!' : 'Начинает ' + esc(nameOf(s.turn))) +
-    (!s.isFinal ? teamBanks(s) + msg('Ваша команда: ' + teamLabel(me.team),
-      s.players.filter(p => p.active && p.team === me.team && p.id !== pid).map(p => esc(p.name)).join(', ') || 'Вы один в команде') : '');
-  else if (s.phase === 'round') html += `<div class="card center"><h1 class="clock"></h1></div>` +
-    (s.turn === pid ? msg('<span class="gold">Ваш ход</span>', 'Скажите «Банк» до вопроса или отвечайте')
-      : msg('Отвечает ' + esc(nameOf(s.turn)), !s.isFinal && me.team === teamOf(s.turn) ? 'Можете подсказывать!' : '')) +
-    (s.isFinal ? `<p class="center dim">В банке раунда: ${money(s.bank)}</p>` : teamBanks(s));
-  else if (s.phase === 'eliminatePick') html += teamBanks(s) +
-    (me.team === s.winningTeam ? msg('Ваша команда победила!', 'Обсудите вслух, кто из вас покинет игру.')
-      : msg('Вы остаётесь в игре', 'Победившая команда выбирает одного из своих.'));
-  else if (s.phase === 'out') html += msg(esc(nameOf(s.out)) + ' покидает игру');
-  else if (s.phase === 'duelPick' || s.phase === 'duel') html += msg('Финальная дуэль', s.duel.turn === pid ? 'Ваш вопрос!' : '');
-  else html += msg('Раунд окончен', s.isFinal ? '' : s.winningTeam ? teamLabel(s.winningTeam) + ' победили' : 'Ничья команд') +
-    (!s.isFinal ? teamBanks(s) : '') + bankLine;
-  $('#app').innerHTML = html;
-  document.querySelectorAll('[data-topic]').forEach(b => {
-    b.onclick = () => api({ type: 'topicVote', pid, index: Number(b.dataset.topic) });
-  });
-
+  const bank=msg(money(s.total),'Общий банк','hero');
+  let html=`<header class="spread profile"><b class="person">${face(me)}</b>
+    ${me.team && me.active && !s.isFinal?teamLabel(me.team):s.round?'Раунд '+s.round:'Лобби'}</header>`;
+  if(s.phase==='winner')html+=`<div class="hero champion">${icon('cup')}<h1>${s.winner===pid?'Вы победили!':esc(nameOf(s.winner))}</h1>Выигрыш · ${money(s.total)}</div>`;
+  else if(!me.active)html+=msg('Вы выбыли','Можно болеть за оставшихся игроков.','hero')+bank;
+  else switch(s.phase) {
+    case 'lobby':
+      html+=msg('Вы в игре',s.players.length===s.roster.length?'Ждём старта игры':'Ждём остальных игроков','hero')+
+        `<div class="card"><h2>Участники · ${s.players.length} из ${s.roster.length}</h2><div class="roster">
+        ${s.roster.map(n=>s.players.find(p=>p.name===n)).map((p,i)=>`<span class="person">${p?face(p):`<span class="badge">${esc(s.roster[i][0])}</span>${esc(s.roster[i])}`}</span>`).join('')}</div></div>`;
+      break;
+    case 'ready':
+      if(s.options.length&&!s.topic){html+=topicCards(s,'player');break;}
+      html+=msg(s.isFinal?'Финал · банк ×3':'Раунд '+s.round,s.turn===pid?'Вы начинаете!':'Начинает '+esc(nameOf(s.turn)),'hero')+
+        (s.topic?topicCards(s,'player'):'')+
+        (s.isFinal?'':
+          msg(teamLabel(me.team),s.players.filter(p=>p.active&&p.team===me.team&&p.id!==pid).map(p=>esc(p.name)).join(', ')||'Вы один в команде'));
+      break;
+    case 'round': {
+      const mine=s.turn===pid&&!s.paused;
+      const title=s.paused?'Пауза':mine?'Ваш ход':'Отвечает '+esc(nameOf(s.turn));
+      const hint=s.paused?'Ждём продолжения':mine?(s.chain?'До вопроса можно сказать «Банк»':'Слушайте вопрос ведущего'):
+        s.nextTurn===pid?'Следующий ход ваш':!s.isFinal&&me.team===teamOf(s.turn)?'Можете подсказывать!':'Слушайте ответ';
+      html+=`<section class="message hero ${mine?'mine':''}">
+        <div class="kicker">${s.isFinal?'Финал · ×3':'Раунд '+s.round}</div>
+        ${s.topic?`<b>${topicLabel(s.topic)}</b>`:''}
+        <div class="clock"></div><h2>${title}</h2><p>${hint}</p></section>`+
+        (s.isFinal?msg('Банк · '+money(s.bank),'Цепочка · '+amount(s,s)):teamBanks(s));
+      break;
+    }
+    case 'eliminatePick':
+      html+=(me.team===s.winningTeam?msg('Ваша команда победила!','Обсудите, кто из вашей команды покинет игру.','hero'):
+        msg('Вы остаётесь в игре','Победители выбирают одного из своих.','hero'))+teamBanks(s);break;
+    case 'out': html+=msg(esc(nameOf(s.out))+' покидает игру','Ждём следующий раунд','hero');break;
+    case 'duelPick': case 'duel':
+      html+=msg('Финальная дуэль',!s.duel.turn?'Первого игрока выбирает '+esc(nameOf(s.stronger)):
+        s.duel.turn===pid?'Ваш вопрос!':'Отвечает '+esc(nameOf(s.duel.turn)),'hero')+duelBoard(s);break;
+    case 'roundEnd':
+      html+=msg(s.isFinal?'Раунд окончен':s.winningTeam?teamName(s.winningTeam)+' победили':'Ничья команд','В общий банк +'+money(s.bank),'hero')+
+        (s.isFinal?'':teamBanks(s));
+  }
+  if(s.round)html+=`<h3>Мой счёт за игру</h3><div class="personal">
+    <span>Верно<b class="green">${me.totalRight}</b></span><span>Ошибки<b class="red">${me.totalWrong}</b></span><span>В банк<b>${money(me.totalBanked)}</b></span></div>`;
+  $('#app').innerHTML=html;
+  document.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>api({type:'topicVote',pid,index:Number(b.dataset.topic)}));
 }
 start();
 </script></body></html>
-

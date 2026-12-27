@@ -94,7 +94,22 @@ setInterval(() => clients.forEach(c => c.res.write(': ping\n\n')), 15000);
 
 const PAGES = { '/': 'index.html', '/tv': 'tv.html', '/host': 'host.html', '/questions': 'questions.html',
   '/common.css': 'common.css', '/common.js': 'common.js', '/qr.js': 'qr.js', '/voice.js': 'voice.js' };
-const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+for (const font of ['manrope','unbounded']) {
+  for (const subset of ['latin','cyrillic']) {
+    const file = 'fonts/' + font + '-' + subset + '.woff2';
+    PAGES['/' + file] = file;
+  }
+}
+PAGES['/studio.css'] = 'studio.css';
+PAGES['/music.js'] = 'music.js';
+PAGES['/arena.svg'] = 'arena.svg';
+const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', woff2: 'font/woff2', svg: 'image/svg+xml' };
+// Раздаём только эти три записи из корня игры, без доступа к остальным файлам.
+const MUSIC = new Map([
+  ['/music/round', '180-seconds-round.mp3'],
+  ['/music/final', 'final-round-sting-bed.mp3'],
+  ['/music/voting', 'voting-bed.mp3']
+]);
 
 function json(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -103,6 +118,22 @@ function json(res, code, body) {
 
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/music.json') {
+    return json(res, 200, [...MUSIC].filter(([,name])=>fs.existsSync(path.join(__dirname,name))).map(([route])=>route));
+  }
+  if (MUSIC.has(url.pathname)) {
+    const stream = fs.createReadStream(path.join(__dirname, MUSIC.get(url.pathname)));
+    stream.on('error', () => {
+      if (!res.headersSent) res.writeHead(404);
+      res.end();
+    });
+    stream.on('open', () => {
+      res.writeHead(200, {'Content-Type':'audio/mpeg','Cache-Control':'no-store'});
+      stream.pipe(res);
+    });
+    res.on('close', () => stream.destroy());
+    return;
+  }
   // Пульт открыт для локальной игры. Не принимаем команды с чужих сайтов.
   if (req.method === 'POST' && req.headers.origin &&
       req.headers.origin !== 'http://' + req.headers.host) {

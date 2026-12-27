@@ -1,4 +1,4 @@
-// Разбор фраз для голосового «банк». Работает и в браузере, и в Node (для тестов).
+// Разбор фраз для голосовых команд. Работает и в браузере, и в Node (для тестов).
 (function (root) {
   'use strict';
   const BANK = ['банк', 'банка', 'банку', 'банки', 'bank'];
@@ -49,6 +49,13 @@
   }
   const bankBeforeQuestion = (input, name) => analyze(input, name).fire;
 
-  const api = { tokens, hasBank, analyze, bankBeforeQuestion };
+  function verdict(text) {
+    const phrase = tokens(text).join(' ');
+    if (['верно', 'правильно', 'да'].includes(phrase)) return true;
+    if (['неверно', 'неправильно', 'нет', 'не верно', 'не правильно'].includes(phrase)) return false;
+    return null;
+  }
+
+  const api = { verdict, tokens, hasBank, analyze, bankBeforeQuestion };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Voice = api;
 })(typeof window !== 'undefined' ? window : globalThis);
