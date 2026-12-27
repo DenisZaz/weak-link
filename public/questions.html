@@ -29,9 +29,18 @@ h1{font-size:clamp(28px,5vw,46px);line-height:1.15;overflow-wrap:anywhere}
 .tile b{font-size:23px;letter-spacing:-.03em;overflow-wrap:anywhere;max-width:100%}
 .tile:hover .art{transform:rotate(6deg)}
 #rows{display:grid;gap:10px}
-article{display:grid;grid-template-columns:34px 1fr auto;align-items:start;gap:12px}
+article.card{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:start;gap:12px}
 article p{overflow-wrap:anywhere;min-width:0;font-size:18px;font-weight:600}
-article strong{display:block;color:#86f5c1;margin-top:8px;font-size:16px}
+article p{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+article p>span:first-child{flex-basis:100%}
+article strong{color:#86f5c1;font-size:16px;flex:1 1 96px;min-width:0}
+.quickMarks{display:flex;gap:6px;max-width:100%;margin-left:auto}
+.quickMarks button{min-height:38px;font-size:13px;border-radius:11px;padding:7px 10px;background:transparent;gap:4px}
+.quickMarks [data-mark=replace]{color:#ffabb7;border-color:#80465b;--active:#ff9daf}
+.quickMarks [data-mark=word]{color:#ffda8b;border-color:#80683d;--active:#ffda8b}
+.quickMarks button[aria-pressed=true]{background:var(--active);border-color:var(--active);color:#111a2b}
+.quickMarks button[aria-pressed=true]::before{content:'✓'}
+@media(max-width:390px){.quickMarks{width:100%}.quickMarks button{flex:auto;min-height:42px;padding:7px 4px}}
 article button{padding:9px 13px;font-size:14px}
 #back,.plain{background:transparent;color:#d8d1ff}
 #back{margin-top:18px}
@@ -57,6 +66,66 @@ dialog input,textarea{font-size:16px}
 }
 input,textarea,select{background:var(--field);color:var(--ink)}
 textarea{resize:vertical;min-height:4.7rem;field-sizing:content;max-height:24rem}
+#reviewStart{background:#243761;color:#deebff;border-color:#485f95}
+#review{width:min(96vw,650px);max-height:96dvh;padding:clamp(12px,3vw,24px);background:#101a2d;border:1px solid #364969;overflow-x:hidden;overscroll-behavior:contain}
+#review::backdrop{background:#030713d9;backdrop-filter:blur(8px)}
+#review .line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#review button{padding:9px 13px;font-size:15px;min-height:42px}
+#review .light{background:none;border-color:transparent;color:var(--muted)}
+#review .close{font:26px/1 system-ui;padding:0;width:42px}
+#review nav{display:grid;grid-template-columns:1fr 1.15fr 1.55fr;background:#091223;border-radius:14px;padding:4px;margin:12px 0}
+#review nav button{border:0;background:none;color:var(--muted);padding:6px;white-space:nowrap}
+#review nav [aria-pressed=true]{color:white;background:#2b4068}
+#review small{display:block;color:var(--muted);font-size:13px;font-weight:650}
+#review select{font-size:16px;padding:9px;margin-bottom:12px}
+#review progress{width:100%;height:5px;border:0;border-radius:8px;overflow:hidden;background:#2a3954;display:block;margin:8px 0 17px;accent-color:#83baff}
+#review progress::-webkit-progress-bar{background:#2a3954}
+#review progress::-webkit-progress-value{background:#83baff}
+.deck{position:relative;isolation:isolate;margin:0 2px 22px}
+.deck:before{content:"";position:absolute;inset:10px 12px -8px;z-index:-1;background:#293b61;border-radius:23px;box-shadow:0 12px 0 -6px #1d2b46}
+#sheet{background:radial-gradient(circle at 95% 0,#394778,transparent 65%),#192849;border:1px solid #506598;padding:clamp(16px,4vw,27px);border-radius:23px;min-height:245px;display:flex;flex-direction:column;justify-content:space-between;gap:20px;overflow-wrap:anywhere;touch-action:pan-y pinch-zoom;user-select:none;cursor:grab;position:relative}
+#sheet:active{cursor:grabbing}
+#sheet[data-hint]:after{content:attr(data-hint);position:absolute;top:15px;right:18px;border:3px solid currentColor;color:var(--stamp);border-radius:10px;padding:6px 12px;background:#111b2fee;font-size:20px;font-weight:800;transform:rotate(6deg)}
+#sheet .kicker{display:flex;align-items:center;gap:8px;color:#bed5ff;font-weight:800}
+#sheet .kicker .symbol{font-size:23px}
+#sheet h3{font-size:clamp(21px,4vw,29px);line-height:1.26;letter-spacing:-.025em}
+#sheet .solution{border-top:1px solid #ffffff26;padding-top:13px;color:#72f1c7;font-size:21px;font-weight:800}
+#sheet .solution small{margin-bottom:4px}
+#sheet ul{display:grid;gap:9px;padding-left:18px;color:#dbe5ff}
+#sheet li::marker{color:#92baff}
+#review .choices{display:flex;gap:8px}
+#review .choices button{flex:1;padding:10px 4px;line-height:1.2;min-height:54px}
+#review [data-act="replace"]{color:#ffabb7;background:#432338;border-color:#84445a}
+#review [data-act="word"]{color:#ffdc8a;background:#3c3225;border-color:#766039}
+#review [data-act="keep"]{color:#80facf;background:#123d37;border-color:#266959}
+#review .bottom{margin-top:10px;flex-wrap:wrap}
+#review .bottom button{padding:6px}
+#review .pending{padding:15px;margin-top:10px;border-radius:16px;background:#192742;overflow-wrap:anywhere;display:grid;gap:10px}
+#review .pending small{color:#ffd27b}
+#review .pending button{flex:1}
+#review .done{padding:30px 0;text-align:center;display:grid;justify-items:center;gap:14px}
+#review .draft{margin-top:12px;color:#ffdb86}
+#reviewEdit{gap:14px}
+#reviewEdit textarea{max-height:35dvh}
+#reviewEdit .original{padding:12px;border-radius:12px;background:#1a2945;overflow-wrap:anywhere}
+@media(max-width:480px){
+ #review button,#review nav button{font-size:13px}
+ #review .choices{gap:5px}
+ #review .choices button{font-size:13px}
+ #review .choices [data-act="word"]{flex:1.42}
+ #sheet{gap:15px;min-height:220px}
+ #review .bottom{gap:2px}
+ #review .hint{display:none}
+}
+@media(max-width:355px){
+ #review nav button,#review .choices button{font-size:12px;padding-inline:2px}
+ #review .choices [data-act="word"]{flex:1.55}
+ #review .choices [data-act="replace"]:first-child:nth-last-child(2){flex:1.3}
+}
+@media(prefers-reduced-motion:no-preference){
+ #sheet{animation:deal .18s ease-out}
+ @keyframes deal{from{opacity:.4;transform:translateY(7px) scale(.98)}}
+}
 </style>
 </head>
 <body>
@@ -67,6 +136,7 @@ textarea{resize:vertical;min-height:4.7rem;field-sizing:content;max-height:24rem
 <div id="workspace" hidden>
 <div class="tools">
 <input type="search" id="search" aria-label="Поиск" placeholder="Найти тему, вопрос или ответ">
+<button id="reviewStart">Ревизия</button>
 <button id="new" class="bank">＋ Новая тема</button>
 <button id="bulk">Вставить списком</button>
 </div>
@@ -79,6 +149,26 @@ textarea{resize:vertical;min-height:4.7rem;field-sizing:content;max-height:24rem
 <div class="card" id="savebar" hidden><small>Есть изменения</small><button id="undo">↶ Отменить</button><button id="save" class="bank">Сохранить</button></div>
 </div>
 </main>
+<dialog id="review" aria-labelledby="reviewTitle">
+  <div class="line"><h2 id="reviewTitle">Ревизия банка</h2><button class="light close" data-act="close" aria-label="Закрыть ревизию">×</button></div>
+  <div id="reviewBrowse">
+    <nav aria-label="Разделы ревизии">
+      <button data-tab="topics">Темы</button><button data-tab="questions">Вопросы</button><button data-tab="pending">На правку</button>
+    </nav>
+    <div id="reviewBody"></div>
+  </div>
+  <form id="reviewEdit" hidden>
+    <h3 id="reviewAction"></h3>
+    <div class="original" id="reviewOriginal"></div>
+    <label id="reviewNameLabel">Название темы<input id="reviewName" maxlength="36" required></label>
+    <label><span id="reviewPrompt"></span><textarea id="reviewText" required rows="3"></textarea></label>
+    <label id="reviewAnswerLabel">Новый ответ<input id="reviewAnswer" maxlength="100" required></label>
+    <p id="reviewError" role="alert" class="red"></p>
+    <div class="actions"><button type="button" data-act="cancel">Отмена</button><button class="bank">Применить</button></div>
+  </form>
+  <small id="reviewDraft" class="draft" hidden>Есть изменения банка. Закрой ревизию и нажми «Сохранить», чтобы применить их в игре.</small>
+  <small id="reviewStorage" class="draft" hidden>Браузер не сохраняет отметки. Скачай список до закрытия страницы.</small>
+</dialog>
 <dialog id="editor">
 <form id="edit">
 <h2 id="caption"></h2>
@@ -106,7 +196,271 @@ async function post(type, data={}) {
   if (!r.ok) throw Error(result.error);
   return result;
 }
+// Marks belong to the browser. The bank only changes through change() and the normal save flow.
+const review = (() => {
+  const box = $('#review'), body = $('#reviewBody'), form = $('#reviewEdit');
+  const storage = 'weak-link.review.v1';
+  const labels = {topic:'Заменить тему', replace:'Заменить вопрос', word:'Переформулировать'};
+  let decisions = new Map(), topics = [], questions = [], pending = [];
+  let tab = 'topics', scope = '', current, editingCard, drag;
+  const trail = [];
+  try {
+    decisions = new Map(JSON.parse(localStorage.getItem(storage) || '[]'));
+  } catch { $('#reviewStorage').hidden = false; }
+
+  function store() {
+    try {
+      localStorage.setItem(storage, JSON.stringify([...decisions]));
+      $('#reviewStorage').hidden = true;
+    } catch { $('#reviewStorage').hidden = false; }
+  }
+  function refresh() {
+    const groups = new Map(), repeats = new Map();
+    questions = list.map(({topic,q,a},index) => {
+      if (!groups.has(topic)) groups.set(topic, []);
+      const id = JSON.stringify([topic,q,a]);
+      const n = repeats.get(id) || 0;
+      repeats.set(id,n+1);
+      const card = {key:id+':'+n,topic,q,a,index};
+      groups.get(topic).push(card);
+      return card;
+    });
+    topics = [...groups].map(([topic,items]) => ({key:'topic:'+topic,topic,items}));
+    if (!groups.has(scope)) scope = '';
+    updatePending();
+    trail.length = 0;
+  }
+  function updatePending() {
+    const applied = new Set(historyStack.map(h=>h.reviewKey));
+    pending = [...topics,...questions].filter(c=>labels[decisions.get(c.key)] && !applied.has(c.key));
+    $('#reviewStart').textContent = 'Ревизия' + (pending.length ? ' · '+pending.length : '');
+  }
+  function saved() {
+    for (const h of historyStack) if (h.reviewKey) decisions.delete(h.reviewKey);
+    const live = new Set([...topics,...questions].map(c=>c.key));
+    for (const key of decisions.keys()) if (!live.has(key)) decisions.delete(key);
+    store();
+  }
+  const action = (act,title,cls='') => `<button type="button" class="${cls}" data-act="${act}">${title}</button>`;
+  function deck() {
+    return tab==='topics' ? topics : questions.filter(c=>!scope || c.topic===scope);
+  }
+  function queue() {
+    if (!pending.length) return '<div class="done"><h3>Список правок пуст</h3><p class="dim">Смахни карточку влево или выбери «Формулировка».</p></div>';
+    return `<div class="line"><small>Отметки в этом браузере</small>${action('export','Скачать список')}</div>` +
+      pending.map((c,i)=>`<div class="pending">
+        <small>${labels[decisions.get(c.key)]} · ${esc(c.topic)}</small>
+        <b>${c.items ? count(c.items.length) : esc(c.q)}</b>
+        ${c.items ? '' : '<span class="dim">'+esc(c.a)+'</span>'}
+        <div class="line"><button data-drop="${i}" class="light">Оставить</button><button data-fix="${i}">Изменить</button></div>
+      </div>`).join('');
+  }
+  function browse() {
+    drag = current = editingCard = null;
+    if (box.open) box.focus({preventScroll:true});
+    form.hidden = true;
+    $('#reviewBrowse').hidden = false;
+    $('#reviewDraft').hidden = !historyStack.length;
+    for (const btn of box.querySelectorAll('[data-tab]')) btn.setAttribute('aria-pressed',btn.dataset.tab===tab);
+    box.querySelector('[data-tab=pending]').textContent = 'На правку · '+pending.length;
+    if (tab==='pending') { body.innerHTML = queue(); return; }
+    const cards = deck(), isTopic = tab==='topics';
+    const remaining = cards.filter(c=>!decisions.has(c.key));
+    current = remaining[0];
+    const done = cards.length - remaining.length;
+    const filter = isTopic ? '' : `<select id="reviewScope" aria-label="Фильтр по теме"><option value="">Все темы</option>${topics.map(c=>`<option value="${esc(c.topic)}" ${scope===c.topic?'selected':''}>${esc(c.topic)}</option>`).join('')}</select>`;
+    const footer = `<div class="line bottom">${trail.length?action('undo','↶ Отменить','light'):'<small>Отметки в браузере</small>'}
+      ${done?action('reset','Начать заново','light'):''}</div>`;
+    if (!current) {
+      body.innerHTML = filter + `<div class="done"><h3 aria-live="polite">${isTopic?'Все темы просмотрены':'Все вопросы просмотрены'}</h3>
+        <p class="dim">Проверено · ${done} из ${cards.length}</p>
+        ${isTopic?action('all','Перейти к вопросам','bank'):''}
+        ${pending.length?action('pending','Открыть правки · '+pending.length):''}</div>`+footer;
+      return;
+    }
+    const {topic,items,q,a} = current;
+    const content = isTopic ?
+      `<h3>${esc(topic)}</h3><ul>${items.slice(0,2).map(x=>'<li>'+esc(x.q)+'</li>').join('')}</ul>` :
+      `<h3>${esc(q)}</h3><div class="solution"><small>Ответ</small>${esc(a)}</div>`;
+    body.innerHTML = filter + `
+      <div class="line"><small>Проверено · ${done} из ${cards.length}</small><small class="hint">← Заменить &nbsp; Оставить →</small></div>
+      <progress aria-label="Проверено" value="${done}" max="${cards.length}"></progress>
+      <div class="deck"><div id="sheet" aria-live="polite">
+        <div class="kicker">${pictogram(topic)}${isTopic?count(items.length):esc(topic)}</div>${content}
+      </div></div>
+      <div class="choices">
+        ${action('replace',isTopic?'Заменить тему':'Заменить')}
+        ${isTopic?'':action('word','Формулировка')}
+        ${action('keep','Оставить')}
+      </div>
+      ${isTopic?'<div class="line bottom">'+action('inside','Проверить вопросы этой темы →','light')+'</div>':''}
+      ${footer}`;
+  }
+  function switchTab(next,filter='') {
+    tab = next; scope = filter;
+    trail.length = 0;
+    box.scrollTop = 0;
+    browse();
+  }
+  function decide(value) {
+    if (!current) return;
+    trail.push(current.key);
+    decisions.set(current.key, current.items && value==='replace' ? 'topic' : value);
+    store(); updatePending(); browse();
+  }
+  function exportQueue() {
+    const text = pending.map(c=>{
+      const lines = c.items ? c.items : [c];
+      return labels[decisions.get(c.key)]+' · '+c.topic+'\n'+lines.map(x=>x.q+' | '+x.a).join('\n');
+    }).join('\n\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+    link.download = 'revision.txt'; link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  }
+
+  function editCard(c) {
+    editingCard = c;
+    const kind = decisions.get(c.key), whole = !!c.items;
+    $('#reviewBrowse').hidden = true;
+    form.hidden = false;
+    $('#reviewAction').textContent = labels[kind];
+    $('#reviewOriginal').textContent = whole ? c.topic+' · '+count(c.items.length) : c.topic+' · '+c.q+' — '+c.a;
+    $('#reviewNameLabel').hidden = $('#reviewName').disabled = !whole;
+    $('#reviewName').value = c.topic;
+    $('#reviewAnswerLabel').hidden = $('#reviewAnswer').disabled = kind!=='replace';
+    $('#reviewAnswer').value = c.a || '';
+    $('#reviewPrompt').textContent = whole ? 'Вопросы новой темы · одна строка на пару «вопрос | ответ»' :
+      kind==='word' ? 'Новая формулировка · ответ сохранится' : 'Новый вопрос';
+    $('#reviewText').rows = whole ? 8 : 3;
+    $('#reviewText').value = whole ? c.items.map(x=>x.q+' | '+x.a).join('\n') : c.q;
+    $('#reviewError').textContent = '';
+    box.scrollTop = 0;
+    $(whole?'#reviewName':'#reviewText').focus();
+  }
+  form.onsubmit = e=>{
+    e.preventDefault();
+    try {
+      const c = editingCard, whole = !!c.items;
+      const topic = whole ? clean($('#reviewName').value) : c.topic;
+      const raw = $('#reviewText').value;
+      let next;
+      if (whole) {
+        if (!topic || /[|#]/.test(topic)) throw Error('Проверь название темы.');
+        if (topics.some(x=>x.topic!==c.topic && fold(x.topic)===fold(topic))) throw Error('Такая тема уже есть.');
+        if (raw.split(/\r?\n/).some(s=>s.trim() && (s.trimStart().startsWith('#') || s.split('|').length!==2)))
+          throw Error('В каждой строке нужны вопрос и ответ через |.');
+        const added = parseRows(raw,topic);
+        if (topic===c.topic && added.length===c.items.length && added.every((x,i)=>x.q===c.items[i].q && x.a===c.items[i].a))
+          throw Error('Измени название или вопросы темы.');
+        next = list.filter(x=>x.topic!==c.topic);
+        next.splice(c.items[0].index,0,...added);
+      } else {
+        const a = decisions.get(c.key)==='word' ? c.a : clean($('#reviewAnswer').value);
+        const [item] = parseRows([topic,clean(raw),a].join('|'),topic);
+        if (item.q===c.q && item.a===c.a) throw Error('Сначала внеси изменения.');
+        next = list.slice(); next[c.index] = item;
+      }
+      if (next.length>3000) throw Error('Максимум 3000 вопросов.');
+      change(next,selected===c.topic ? topic : selected);
+      historyStack.at(-1).reviewKey = c.key;
+      updatePending(); browse();
+    } catch(err) { $('#reviewError').textContent = err.message; }
+  };
+
+  $('#reviewStart').onclick = ()=>{
+    switchTab(selected?'questions':'topics',selected);
+    box.showModal();
+  };
+  box.onchange = e=>{ if (e.target.id==='reviewScope') switchTab('questions',e.target.value); };
+  box.oncancel = e=>{ if (editingCard) { e.preventDefault(); browse(); } };
+  box.onclick = e=>{
+    const button = e.target.closest('button');
+    if (!button) return;
+    const {act,tab:next,fix,drop} = button.dataset;
+    if (next) return switchTab(next);
+    if (fix!==undefined) return editCard(pending[fix]);
+    if (drop!==undefined) {
+      decisions.set(pending[drop].key,'keep');
+      store(); updatePending(); browse(); return;
+    }
+    switch (act) {
+      case 'close': return box.close();
+      case 'cancel': return browse();
+      case 'export': return exportQueue();
+      case 'all': return switchTab('questions');
+      case 'inside': return switchTab('questions',current.topic);
+      case 'pending': return switchTab('pending');
+      case 'keep': case 'word': case 'replace': return decide(act);
+      case 'undo': decisions.delete(trail.pop()); break;
+      case 'reset':
+        if (!confirm('Сбросить все отметки для этой группы карточек, включая список правок по ним?')) return;
+        for (const c of deck()) decisions.delete(c.key);
+        trail.length = 0; break;
+      default: return;
+    }
+    store(); updatePending(); browse();
+  };
+  box.onkeydown = e=>{
+    if (!current || editingCard || e.target.matches('select,input,textarea') || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key==='ArrowRight' || e.key==='ArrowLeft') {
+      e.preventDefault();
+      if (!e.repeat) decide(e.key==='ArrowRight'?'keep':'replace');
+    }
+  };
+  body.onpointerdown = e=>{
+    const el = e.target.closest('#sheet');
+    if (!el || !e.isPrimary || e.button!==0) return;
+    el.setPointerCapture(e.pointerId);
+    drag = {el,id:e.pointerId,x:e.clientX,y:e.clientY,limit:Math.min(90,el.offsetWidth*.23)};
+  };
+  function offset(e) {
+    const dx = e.clientX-drag.x;
+    return Math.abs(dx)>Math.abs(e.clientY-drag.y) ? dx : 0;
+  }
+  body.onpointermove = e=>{
+    if (drag?.id!==e.pointerId) return;
+    const dx = offset(e), el = drag.el;
+    el.style.transform = `translateX(${dx}px) rotate(${dx/22}deg)`;
+    el.style.setProperty('--stamp',dx>0?'var(--good)':'var(--bad)');
+    if (Math.abs(dx)>=drag.limit) el.dataset.hint = dx>0?'Оставить':'Заменить';
+    else delete el.dataset.hint;
+  };
+  body.onpointerup = body.onpointercancel = e=>{
+    if (drag?.id!==e.pointerId) return;
+    const dx = offset(e);
+    if (e.type==='pointerup' && Math.abs(dx)>=drag.limit) decide(dx>0?'keep':'replace');
+    else { drag.el.style.transform = ''; delete drag.el.dataset.hint; }
+    drag = null;
+  };
+  function marks(index) {
+    const value = decisions.get(questions[index].key);
+    const button = (kind,text)=>`<button type="button" data-index="${index}" data-mark="${kind}" aria-pressed="${value===kind}">${text}</button>`;
+    return '<span class="quickMarks" role="group" aria-label="На правку">'+
+      button('replace','Заменить')+button('word','Формулировка')+'</span>';
+  }
+  function syncMarks(container) {
+    for (const b of container.querySelectorAll('[data-mark]')) {
+      const {index,mark} = b.dataset;
+      b.setAttribute('aria-pressed',decisions.get(questions[index].key)===mark);
+    }
+  }
+  function toggleMark(button) {
+    const {index,mark} = button.dataset;
+    const key = questions[index].key;
+    if (decisions.get(key)===mark) decisions.delete(key);
+    else decisions.set(key,mark);
+    store();
+    updatePending();
+    syncMarks(button.parentElement);
+    if (!$('#reviewStorage').hidden) toast($('#reviewStorage').textContent);
+  }
+  box.onclose = ()=>syncMarks($('#rows'));
+  return {refresh,saved,marks,toggleMark};
+})();
+
 function draw() {
+  review.refresh();
   const groups = new Map();
   list.forEach((item,i) => {
     if (!groups.has(item.topic)) groups.set(item.topic,[]);
@@ -116,7 +470,7 @@ function draw() {
   const query = fold($('#search').value);
   const matches = i => fold(list[i].q+' '+list[i].a).includes(query);
   $('#names').innerHTML = [...groups.keys()].map(t=>`<option value="${esc(t)}"></option>`).join('');
-  $('#title').textContent = selected ? (topicArt.get(selected)||'🎲')+' '+selected : 'Банк вопросов';
+  $('#title').innerHTML = selected ? pictogram(selected)+' '+esc(selected) : 'Банк вопросов';
   $('#back').hidden = !selected;
   $('#new').textContent = selected ? '＋ Новый вопрос' : '＋ Новая тема';
   $('#search').placeholder = selected ? 'Поиск в теме' : 'Найти тему, вопрос или ответ';
@@ -128,7 +482,7 @@ function draw() {
     ids.forEach((i,j)=>{
       if (!matches(i)) return;
       rows.push(`<article class="card"><span class="dim">${String(j+1).padStart(2,'0')}</span>
-        <p>${esc(list[i].q)}<strong>${esc(list[i].a)}</strong></p>
+        <p><span>${esc(list[i].q)}</span><strong>${esc(list[i].a)}</strong>${review.marks(i)}</p>
         <button data-edit="${i}">Изменить</button></article>`);
     });
     $('#summary').textContent = query ? 'Найдено '+rows.length+' из '+ids.length : count(ids.length);
@@ -139,7 +493,7 @@ function draw() {
       if (!n) continue;
       cards.push(`<button class="tile" data-open="${ids[0]}" data-clear="${byName}">
         <span class="meta">${byName ? count(n) : n+' из '+ids.length}<i>↗</i></span>
-        <span class="art">${topicArt.get(t)||'🎲'}</span><b>${esc(t)}</b></button>`);
+        <span class="art">${pictogram(t)}</span><b>${esc(t)}</b></button>`);
     }
     $('#summary').textContent = count(list.length)+' · Темы: '+cards.length;
   }
@@ -184,7 +538,8 @@ function showEditor(i=-1,many=false) {
   $(many?'#lines':selected?'#question':'#topic').focus();
 }
 $('#rows').onclick=e=>{
-  const b=e.target.closest('[data-edit]');
+  const b=e.target.closest('[data-edit],[data-mark]');
+  if(b?.dataset.mark) return review.toggleMark(b);
   if(b) showEditor(+b.dataset.edit);
 };
 $('#new').onclick=()=>showEditor();
@@ -246,7 +601,7 @@ $('#save').onclick=async()=>{
   saving=true;$('#workspace').inert=true;
   try {
     const d=await post('questionsSave',{list});
-    list=d.questions;historyStack.length=0;draw();
+    review.saved();list=d.questions;historyStack.length=0;draw();
     toast('Сохранено · '+count(list.length),true);
   } catch(e){toast(e.message)} finally {saving=false;$('#workspace').inert=false}
 };

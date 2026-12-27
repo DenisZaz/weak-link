@@ -93,12 +93,32 @@ require('node:test')('topic gallery, search, edit, import, undo, restore one top
   vm.runInContext(fs.readFileSync('public/questions.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1],ctx);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(find('#gallery').innerHTML.match(/data-open/g).length,2);
+  assert.equal(find('#gallery').innerHTML.match(/<span class="art"><svg\b/g)?.length,2);
   find('#search').value='ежик';
   find('#search').oninput();
   assert.doesNotMatch(find('#gallery').innerHTML,/Еда/);
   const event = dataset=>({target:{closest:()=>({dataset})}});
   find('#gallery').onclick(event({open:'0',clear:'false'}));
-  assert.match(find('#rows').innerHTML,/Кто\?<strong>Ёжик/);
+  assert.match(find('#title').innerHTML,/^<svg\b/);
+  assert.match(find('#rows').innerHTML,/Кто\?<\/span><strong>Ёжик/);
+  const buttons=['replace','word'].map(mark=>({
+    dataset:{mark,index:'0'},setAttribute(k,v){this.pressed=v},
+    parentElement:{querySelectorAll:()=>buttons}
+  }));
+  const toggle=i=>find('#rows').onclick({target:{closest:()=>buttons[i]}});
+  find('#reviewStorage').hidden=true;
+  ctx.localStorage={setItem(){}};
+  toggle(0);
+  assert.deepEqual(buttons.map(b=>b.pressed),[true,false]);
+  toggle(1);
+  assert.deepEqual(buttons.map(b=>b.pressed),[false,true]);
+  assert.equal(find('#reviewStart').textContent,'Ревизия · 1');
+  find('#search').oninput();
+  assert.match(find('#rows').innerHTML,/data-mark="word" aria-pressed="true"/);
+  toggle(1);
+  assert.deepEqual(buttons.map(b=>b.pressed),[false,false]);
+  assert.equal(find('#reviewStart').textContent,'Ревизия');
+  assert.equal(find('#savebar').hidden,true);
   find('#rows').onclick(event({edit:'0'}));
   find('#answer').value='<Кот>';
   const apply=()=>find('#edit').onsubmit({preventDefault(){}});
@@ -120,6 +140,31 @@ require('node:test')('topic gallery, search, edit, import, undo, restore one top
   await find('#save').onclick();
   assert.deepEqual(saved,[starter[1],{...starter[0],a:'<Кот>'}]);
   assert.equal(find('#savebar').hidden,true);
+
+  // Review flags are local, and editing the wording must preserve the answer.
+  const box=find('#review');
+  box.querySelector=find;
+  box.querySelectorAll=()=>[];
+  const reviewClick = data=>box.onclick(event(data));
+  find('#back').onclick();
+  find('#reviewStart').onclick();
+  reviewClick({act:'replace'});
+  reviewClick({tab:'questions'});
+  reviewClick({act:'word'});
+  box.onkeydown({key:'ArrowLeft',target:{matches:()=>false},preventDefault(){}});
+  reviewClick({tab:'pending'});
+  assert.equal(find('#reviewBody').innerHTML.match(/data-fix/g).length,3);
+  assert.equal(find('#savebar').hidden,true);
+  reviewClick({fix:'1'});
+  assert.equal(find('#reviewAnswer').disabled,true);
+  find('#reviewText').value='Какой продукт делают из молока?';
+  find('#reviewAnswer').value='Другой ответ';
+  find('#reviewEdit').onsubmit({preventDefault(){}});
+  assert.equal(find('#reviewBody').innerHTML.match(/data-fix/g).length,2);
+  assert.equal(vm.runInContext('list[0].a',ctx),'Сыр');
+  assert.equal(vm.runInContext('list[0].q',ctx),find('#reviewText').value);
+  find('#undo').onclick();
+  assert.match(find('#reviewStart').textContent,/3$/);
 });
 
 const calls=[];
