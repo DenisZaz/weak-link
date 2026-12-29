@@ -27,23 +27,42 @@ const lobby=host(v());
 assert(lobby.includes('Распределите команды'));
 assert.equal(lobby.match(/data-piece=/g).length,ROSTER.length);
 assert(lobby.includes('data-zone="blue"')&&lobby.includes('data-zone="red"'));
+assert(lobby.includes('Правила на ТВ'));
+for(let page=0;page<5;page++){
+  h.rules({page});
+  const rules=v().rules;
+  assert(host(v()).includes(rules.title));
+  assert(tv(g.view('tv')).includes(rules.title));
+  assert(!tv(g.view('tv')).includes('id="qr"'));
+  for(const [,line] of rules.rows){
+    assert(host(v()).includes(line));
+    assert(tv(g.view('tv')).includes(line));
+    assert(!player(pview('p0'),'p0').includes(line));
+  }
+}
+h.rules({page:null});
+assert(tv(g.view('tv')).includes('id="qr"'));
 h.autoTeams();
 const originalTeams=v().players.map(p=>p.team);
+const seenQuips=new Set();
 h.start();
 let rounds=0;while(v().phase==='ready'){
- if(!v().isFinal){
-   assert(host(v()).includes('revealTopic'));
-   assert(tv(g.view('tv')).includes('ticket'));
-   assert(player(pview(v().turn),v().turn).includes('data-topic'));
-   g.vote(v().turn,0);h.revealTopic();
-   assert(tv(g.view('tv')).includes('won'));
- } else assert.equal(v().topic,null);
+ assert(host(v()).includes('Правила на ТВ'));
+ assert(tv(g.view('tv')).includes('Начинает'));
+ assert(player(pview(v().turn),v().turn).includes('Вы начинаете!'));
+ assert(!host(v()).includes('revealTopic'));
  let a=host(v());assert(a.includes('Запустить таймер'));assert(!a.includes('Распределите команды'));
  assert(!a.includes('data-piece='));
  assert.deepEqual(v().players.map(p=>p.team),originalTeams);
  tv(g.view('tv'));g.view('tv').players.forEach(p=>player(pview(p.id),p.id));
  h.go();
  a=host(v());assert(a.includes('Верно'));assert(a.includes('БАНК'));
+ assert(!a.includes('data-act="playClip"'));
+ const clipState={...v(),q:{...v().q,audio:true}};
+ const withClip=host(clipState);
+ assert(withClip.includes('Воспроизвести на ТВ'));
+ assert(withClip.includes('&quot;seq&quot;:'+v().turnSeq));
+ assert.match(host({...clipState,paused:true}),/data-act="playClip"[^>]+disabled/);
  a=tv(g.view('tv'));if(!v().isFinal)assert(a.includes('team-stage'));
  assert(a.includes('class="dial"'));
  assert(!a.includes(v().q.a));
@@ -51,6 +70,16 @@ let rounds=0;while(v().phase==='ready'){
  g.view('tv').players.forEach(p=>player(pview(p.id),p.id));
  h.answer({ok:true});h.endRound();
  const results=host(v());
+ const lines=v().quips||[];
+ assert.equal(lines.length,[5,5,4,4,0][rounds]);
+ assert.equal((results.match(/data-quip=/g)||[]).length,lines.length);
+ assert.equal(g.view('tv').quips,undefined);
+ assert.equal(pview(v().turn).quips,undefined);
+ for(const line of lines){
+   assert(results.includes(line));
+   assert(!seenQuips.has(line));
+   seenQuips.add(line);
+ }
  assert(!results.includes('class="ticket '));
  assert(results.includes('data-period="all"'));
  const current=hostContext.statsTable(v(),false);
@@ -65,7 +94,9 @@ let rounds=0;while(v().phase==='ready'){
  if(!v().isFinal){
  assert.equal(results.includes('data-act="chooseWinner"'),rounds%2===0);
  if(rounds%2===0)h.chooseWinner({team:'red'});
+ assert.deepEqual(v().quips,lines);
  h.openVoting();
+ assert.equal(v().quips,undefined);
  const target=rounds%2?'blue':'red';
  assert.equal(v().eliminationTeam,target);
  const expected=(target==='blue'?'Синие':'Красные')+' выбирают';
@@ -81,6 +112,7 @@ let rounds=0;while(v().phase==='ready'){
  }else{h.openVoting();host(v());tv(g.view('tv'));h.duelStart({id:v().duel.a});while(v().phase==='duel'){host(v());tv(g.view('tv'));h.duelAnswer({ok:v().duel.turn===v().duel.a});}host(v());tv(g.view('tv'));g.view('tv').players.forEach(p=>player(pview(p.id),p.id));}
  rounds++;
 }
+assert.equal(seenQuips.size,18);
 assert.equal(rounds,5);assert.equal(v().phase,'winner');console.log('All three client renderers exercised over five rounds, elimination and final duel; no JS exceptions.');
 
 

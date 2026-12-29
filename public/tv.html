@@ -2,7 +2,7 @@
 <title>Слабое звено — экран</title><link rel="stylesheet" href="/common.css">
 <link rel="stylesheet" href="/studio.css"></head><body><div id="app"></div>
 <div id="mic"></div>
-<div id="ctl"><button id="snd">Включить звук</button><button id="music-open" aria-haspopup="dialog">♫ Музыка</button><button id="micbtn">Включить микрофон</button><button id="full" title="На весь экран" aria-label="Полноэкранный режим"></button></div>
+<div id="ctl"><span id="rule-nav"></span><button id="snd">Включить звук</button><button id="music-open" aria-haspopup="dialog">♫ Музыка</button><button id="micbtn">Включить микрофон</button><button id="full" title="На весь экран" aria-label="Полноэкранный режим"></button></div>
 <dialog id="music-panel" aria-labelledby="music-title">
   <div class="spread"><h2 id="music-title">Музыка раундов</h2><button id="music-close" aria-label="Закрыть">✕</button></div>
   <p>Музыка из папки игры включается вместе со звуком ТВ. Для обычных раундов можно выбрать свои записи.</p>
@@ -21,7 +21,12 @@ function enableSound(){
   if(!audio)audio=new AudioContext();
   $('#snd')?.remove();
   $('#music-start')?.remove();
-  roundMusic.enable(audio);
+  roundMusic.enable(audio).then(ids=>{
+    if(!ids.length)return;
+    const update=()=>connectTV(audio.state==='running'?ids.join(','):'');
+    audio.onstatechange=update;
+    update();
+  });
 }
 $('#snd').onclick = () => { enableSound(); beep(660, .15); };
 $('#music-start').onclick = enableSound;
@@ -173,12 +178,35 @@ function lobby(s) {
       </section>
     </div>`;
 }
+function ruleNavigation(s) {
+  const nav=$('#rule-nav');
+  if(!s.rules) {
+    nav.innerHTML=['lobby','ready'].includes(s.phase)?'<button data-page="0">Правила</button>':'';
+  } else {
+    const {page,count}=s.rules;
+    nav.innerHTML=`<button data-page="${page-1}" ${page===0?'disabled':''} aria-label="Назад">←</button>
+      <button data-page="${page+1}" ${page===count-1?'disabled':''} aria-label="Далее">→</button>
+      <button data-page="">Закрыть правила</button>`;
+  }
+}
+$('#rule-nav').onclick=e=>{
+  const page=e.target.dataset.page;
+  if(page!==undefined)api({type:'rules',page:page===''?null:Number(page)});
+};
+function showRules({page,count,title,rows}) {
+  const progress=Array.from({length:count},(_,i)=>`<i class="${i<=page?'lit':''}"></i>`).join('');
+  return `<header class="ribbon">${brand}<div class="stage-title">Правила игры</div>
+    <div class="rule-progress">${progress}<b>${page+1} / ${count}</b></div></header>
+    <main class="scene rules"><h1>${esc(title)}</h1>${ruleRows({rows})}</main>`;
+}
 function render(s) {
   if(typeof roundMusic!=='undefined')roundMusic.sync(s);
-  if(s.phase==='ready'&&s.topic&&prevKey!=='topic:'+s.round) {
-    [440,554,659,880].forEach((f,i)=>beep(f,.28,'sine',i*.09));
-    prevKey='topic:'+s.round;
-  } else if(s.phase!=='ready'||!s.topic)sounds(s);
+  ruleNavigation(s);
+  if(s.rules) {
+    $('#app').innerHTML=showRules(s.rules);
+    return;
+  }
+  sounds(s);
   trackWindow(s);
   const subtitle=s.duel?'Дуэль':s.isFinal?'Финал · ×3':'Раунд '+s.round;
   const header=`<header class="ribbon">${brand}<div class="stage-title">${subtitle}</div>
@@ -187,12 +215,12 @@ function render(s) {
   switch(s.phase) {
     case 'lobby': h=lobby(s);break;
     case 'ready':
-      h=s.options.length?topicCards(s,'tv'):`<h1>${s.isFinal?'Финальный раунд':'Раунд '+s.round}</h1><div class="big clock"></div>`;
-      if(s.topic||!s.options.length)h+=(s.isFinal?lineup(s.players.filter(p=>p.active)):teams(s))+
+      h=`<div class="big clock"></div>`+
+        (s.isFinal?lineup(s.players.filter(p=>p.active)):teams(s))+
         `<p class="note">Начинает <b>${esc(nameOf(s.turn))}</b></p>`;
       break;
     case 'round':
-      h=`<h2 class="theme">${s.isFinal?'Банк раунда ×3':topicLabel(s.topic||'Микс')}</h2>
+      h=`${s.isFinal?'<h2 class="multiplier">Банк раунда ×3</h2>':''}
         <div class="team-stage ${s.isFinal?'final':''}">
         ${teamPanel(s,s.isFinal?'final':'blue',true)}${middle(s)}
         ${s.isFinal?'':teamPanel(s,'red',true)}</div>`;
@@ -219,5 +247,13 @@ $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():docu
 $('#snd').innerHTML=icon('sound')+'Включить звук';
 $('#micbtn').innerHTML=icon('mic')+'Включить микрофон';
 $('#full').innerHTML=icon('full');
-connect('role=tv',render);
+let tvEvents, readyClips;
+function connectTV(ids) {
+  if(readyClips===ids)return;
+  readyClips=ids;
+  tvEvents?.close();
+  tvEvents=connect('role=tv&clips='+encodeURIComponent(ids),render);
+  if(ids)tvEvents.addEventListener('clip',event=>roundMusic.playClip(JSON.parse(event.data)));
+}
+connectTV('');
 </script></body></html>

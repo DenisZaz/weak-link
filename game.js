@@ -12,49 +12,76 @@ const TEAMS = ['blue', 'red'];
 const EMOJIS = ['🦊', '🐼', '🐸', '🦁', '🐯', '🐵', '🐧', '🦄', '🐙', '🦖', '🐶', '🐱', '🐰', '🐨',
   '🦉', '🐝', '🐢', '🐳', '🦔', '🐷', '🐻', '🦈', '🎅', '🤖', '👽', '🐺', '🦆', '🐮'];
 
+const timeLabel = seconds => Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2, '0');
+const RULES = [
+  { title: 'Как играем', rows: [
+    ['Две команды', 'В каждой по три игрока. За четыре раунда вы соберёте общий приз. Заберёт его только один.'],
+    ['По кругу', 'Начинает игрок на месте № 1. Дальше отвечаете по кругу, в порядке рассадки.'],
+    ['Подсказки', 'Своим можно подсказывать. Окончательный ответ даёт тот, чей сейчас ход.']
+  ] },
+  { title: 'Когда сказать «Банк»?', rows: [
+    ['Верно', 'У каждой команды своя цепочка. Каждый верный ответ поднимает сумму на одну ступень.'],
+    ['«Банк!»', 'Услышали своё имя? Скажите «Банк» до начала вопроса. Сумма сохранится, цепочка начнётся заново.'],
+    ['Ошибка', 'Сгорает вся цепочка вашей команды. Деньги, которые уже в банке, остаются.']
+  ] },
+  { title: 'Как выиграть раунд', rows: [
+    ['Время', `Первый раунд длится ${timeLabel(FIRST_ROUND_SEC)}. Каждый следующий командный раунд короче на ${STEP_SEC} секунд.`],
+    [MAX_BANK.toLocaleString('ru-RU'), `Столько нужно собрать в банке для досрочной победы. ${CHAIN.length} верных ответов подряд дают эту сумму сразу.`],
+    ['По сигналу', 'Побеждает тот, у кого в банке больше. Оба банка идут в общий приз. Всё, что осталось в цепочках, сгорает.']
+  ] },
+  { title: 'Кто выбывает?', rows: [
+    ['3 на 3 или 2 на 2', 'Победители выбирают, кто из них уйдёт. При равных банках победителя определяет ведущий.'],
+    ['3 на 2 или 2 на 1', 'Выбирает команда, в которой больше игроков. Один из них выбывает независимо от счёта.'],
+    ['Новый раунд', 'Решение обсуждаете вслух. Следующий раунд начинает сильнейший из тех, кто остался.']
+  ] },
+  { title: 'Финал и дуэль', rows: [
+    ['Банк ×3', `По одному игроку от каждой команды. За ${timeLabel(MIN_SEC)} вы строите общую цепочку. Банк раунда утроим и добавим к призу.`],
+    ['Дуэль', `Сильнейший в финале выбирает, кто начнёт. Отвечаете по очереди, до ${DUEL_PAIRS} вопросов каждому.`],
+    ['Весь приз', 'Выигрывает тот, у кого больше верных ответов. При ничьей играем по паре вопросов до первой разницы.']
+  ] }
+];
+
+// Реплики для ведущего перед четырьмя исключениями. Парные фразы идут подряд.
+const QUIPS = [
+  [
+    'Кто напрасно надеялся, что ему хватит знаний, полученных в школе?',
+    'Кто провалился на первом же испытании?',
+    'Кого, как недоучку, не допустят к следующему экзамену?',
+    'Кто хотел прокатиться в автобусе удачи зайцем?',
+    'Для кого первый же раунд стал последним?'
+  ],
+  [
+    'Чьи медные трубы сфальшивили на простенькой гамме?',
+    'Чей мозг напоминает пыльные антресоли?',
+    'Кто лишний груз для команды?',
+    'Чей мяч прилетел в свои же ворота?',
+    'Кому команда в ответ покажет красную карточку?'
+  ],
+  [
+    'Кто забыл свой багаж знаний на антресолях?',
+    'Кто стал пятым колесом в телеге?',
+    'Кто захлебнулся в море, которое другим по колено?',
+    'Кто не выплывет в следующем раунде?'
+  ],
+  [
+    'Кто стоял у источника знаний, но побоялся сделать даже глоток?',
+    'Чей мешок знаний забит фальшивыми монетами?',
+    'Кто воздвиг памятник собственному величию?',
+    'Кого пора свалить с постамента?'
+  ]
+];
+
 function createGame(initial, now = () => Date.now()) {
   let questions = initial;
   let s;
   let history = [];            // для кнопки «Отменить»
-  const topics = () => [...new Set(questions.map(x => x.topic).filter(Boolean))];
-
-  function offerTopics() {
-    s.topic = null;
-    s.votes = {};
-    s.draw = false;
-    const all = topics();
-    if (s.isFinal || all.length < 2) {
-      s.options = [];
-      return;
-    }
-    let pool = all.filter(t => !s.played.includes(t));
-    if (!pool.length) {
-      pool = all.filter(t => t !== s.played.at(-1));
-      s.played = [];
-    }
-    s.options = shuffle(pool).slice(0, 3);
-    if (s.options.length === 1) selectTopic(0);
-  }
-
-  function selectTopic(index) {
-    s.topic = s.options[index];
-    s.played.push(s.topic);
-  }
-
-  const tally = () => s.options.map((_, i) => Object.values(s.votes).filter(v => v === i).length);
-  function pending() { return s.phase === 'ready' && s.options.length && !s.topic; }
-  function vote(pid, index) {
-    need(s.phase !== 'eliminatePick', 'Команда обсуждает исключение вслух');
-    need(pending() && byId(pid)?.active, 'Голосование недоступно');
-    need(Number.isInteger(index) && s.options[index], 'Нет такой темы');
-    s.votes[pid] = index;
-  }
 
   function blank(players) {
-    return { version: 2, topic: null, options: [], played: [], seen: [], draw: false, phase: 'lobby', players, round: 0, total: 0, chain: 0, bank: 0, turn: null,
+    return { version: 2, seen: [], rulePage: null,
+      phase: 'lobby', players, round: 0, total: 0, chain: 0, bank: 0, turn: null,
       seatOrder: players.map(p=>p.id),
       teams: { blue: { bank: 0, chain: 0 }, red: { bank: 0, chain: 0 } }, winningTeam: null,
-      q: null, endsAt: 0, left: 0, paused: false, votes: {}, stronger: null, weaker: null,
+      q: null, endsAt: 0, left: 0, paused: false, stronger: null, weaker: null,
       isFinal: false, duel: null, winner: null, last: null, via: null, out: null,
       reason: null, leftover: 0, turnSeq: 0, turnAt: 0, voiceSeq: -1, voiceN: 0, voicePhrase: '' };
   }
@@ -76,16 +103,17 @@ function createGame(initial, now = () => Date.now()) {
     return a;
   }
   function nextQuestion() {
-    const deck = s.topic ? questions.filter(x => x.topic === s.topic) : questions;
     const used = new Set(s.seen);
-    let pool = deck.filter(x => !used.has(x.q));
+    let pool = questions.filter(x => !used.has(x.q));
     if (!pool.length) {
-      const reset = new Set(deck.map(x => x.q));
-      s.seen = s.seen.filter(q => !reset.has(q));
-      pool = deck.length > 1 ? deck.filter(x => x.q !== s.q?.q) : deck;
+      const last = s.seen.at(-1);
+      s.seen = [];
+      pool = questions.filter(x => x.q !== last);
+      if (!pool.length) pool = questions;
     }
-    s.q = pool[Math.floor(Math.random() * pool.length)];
-    s.seen.push(s.q.q);
+    const {q, a} = pool[Math.floor(Math.random() * pool.length)];
+    s.q = {q, a};
+    s.seen.push(q);
   }
   const active = () => s.players.filter(p => p.active);
   function teamSizes() {
@@ -131,7 +159,7 @@ function createGame(initial, now = () => Date.now()) {
     s.round++;
     s.isFinal = active().length === 2;
     s.chain = 0; s.bank = 0; s.teams = { blue: { bank: 0, chain: 0 }, red: { bank: 0, chain: 0 } };
-    s.winningTeam = null; s.stronger = null; s.weaker = null; s.q = null; s.votes = {}; s.last = null; s.via = null; s.out = null;
+    s.winningTeam = null; s.stronger = null; s.weaker = null; s.q = null; s.last = null; s.via = null; s.out = null;
     s.reason = null; s.leftover = 0; history = [];
     s.left = duration();
     s.paused = false;
@@ -142,7 +170,6 @@ function createGame(initial, now = () => Date.now()) {
       p.right = 0; p.wrong = 0; p.banked = 0;
     });
     s.phase = 'ready';
-    offerTopics();
   }
 
   // reason: 'time' (вышло время), 'max' (банк достиг максимума), 'manual'
@@ -221,6 +248,7 @@ function createGame(initial, now = () => Date.now()) {
     },
     start() {
       requireDraft();
+      need(s.rulePage === null, 'Сначала закройте правила');
       need(active().every(p => TEAMS.includes(p.team)), 'Распределите всех игроков');
       need(TEAMS.every(t=>active().filter(p=>p.team===t).length===ROSTER.length/2),
         'Распределите игроков поровну — по три в каждую команду');
@@ -240,22 +268,14 @@ function createGame(initial, now = () => Date.now()) {
       requireDraft();
       active().forEach(p=>{p.team=null;});
     },
-    revealTopic(a = {}) {
-      need(pending(), 'Тема уже определена');
-      const counts = tally();
-      const best = Math.max(...counts);
-      const leaders = counts.flatMap((n, i) => n === best ? [i] : []);
-      if (a.index !== undefined) {
-        need(!best && leaders.includes(a.index), 'Уже есть голоса');
-        selectTopic(a.index);
-      } else {
-        s.draw = leaders.length > 1;
-        selectTopic(shuffle(leaders)[0]);
-      }
+    rules({page}) {
+      need(s.phase === 'lobby' || s.phase === 'ready', 'Правила доступны до запуска таймера');
+      need(page === null || (Number.isInteger(page) && RULES[page]), 'Нет такой страницы');
+      s.rulePage = page;
     },
     go() {
-      need(!pending(), 'Сначала откройте тему');
       need(s.phase === 'ready', 'Раунд сейчас не начать');
+      need(s.rulePage === null, 'Сначала закройте правила');
       s.phase = 'round'; s.endsAt = now() + s.left * 1000; history = [];
       newTurn(); nextQuestion();
     },
@@ -366,18 +386,14 @@ function createGame(initial, now = () => Date.now()) {
 
   reset(false);
   return {
-    host, addPlayer, vote, tick,
+    host, addPlayer, tick,
     getQuestions: () => questions.map(q => ({ ...q })),
     // новый список вопросов подхватывается сразу, без перезапуска
     setQuestions(list) {
       need(!(s.phase === 'round' && !s.paused) && s.phase !== 'duel',
         'Во время раунда вопросы не сохраняются: поставьте паузу или дождитесь конца раунда');
-      need(!s.topic || s.phase !== 'round' || list.some(x => x.topic === s.topic), 'Оставьте вопросы текущей темы');
       questions = list;
       history = [];
-      if (s.phase === 'ready' && (!s.options.length || s.options.some(t => !topics().includes(t)))) {
-        if (!s.topic || !topics().includes(s.topic)) offerTopics();
-      }
     },
     // role: 'tv' | 'host' | 'player'
     view(role, pid) {
@@ -387,9 +403,6 @@ function createGame(initial, now = () => Date.now()) {
       const target = eliminationTeam(sizes);
       const out = {
         phase: s.phase, round: s.round, total: s.total, bank: current.bank, chain: current.chain,
-        topic: s.topic, options: s.options, draw: s.draw,
-        voted: Object.keys(s.votes).length, counts: s.topic ? tally() : [],
-        myChoice: role === 'player' ? s.votes[pid] : undefined,
         teams: s.teams, winningTeam: s.winningTeam, roster: ROSTER,
         teamSizes: sizes, eliminationTeam: target,
         CHAIN, MAX: MAX_BANK, turn: s.turn, turnSeq: s.turnSeq, isFinal: s.isFinal,
@@ -409,7 +422,11 @@ function createGame(initial, now = () => Date.now()) {
         stronger: open || role === 'host' ? s.stronger : null,
         weaker: open || role === 'host' ? s.weaker : null,
       };
+      if (role !== 'player' && s.rulePage !== null) {
+        out.rules = { page: s.rulePage, count: RULES.length, ...RULES[s.rulePage] };
+      }
       if (role === 'host') {
+        if (s.phase === 'roundEnd' && !s.isFinal) out.quips = QUIPS[s.round - 1];
         out.q = s.q;
         out.canUndo = (s.phase === 'round' || (s.phase === 'roundEnd' && s.reason === 'max')) && history.length > 0;
       }
@@ -438,9 +455,9 @@ function createGame(initial, now = () => Date.now()) {
           p.team=blue<=red?'blue':'red';
         }
       }
-      const all = topics();
-      if (s.topic && !all.includes(s.topic)) s.topic = null;
-      if (s.phase === 'ready' && (!d.s.options || !s.options.length || s.options.some(t => !all.includes(t)))) offerTopics();
+      // В старых партиях сохранялись голоса и ограничение вопросов одной темой.
+      for (const key of ['topic', 'options', 'played', 'votes', 'draw']) delete s[key];
+      if (s.q) s.q = {q:s.q.q, a:s.q.a};
       s.players.forEach(p => { if (!p.emoji) p.emoji = freeEmojis()[0]; });
       if (s.phase === 'round' && !s.paused) { s.paused = true; s.left = Math.max(0, (s.endsAt - now()) / 1000) || 30; }
     },

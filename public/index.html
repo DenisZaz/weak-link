@@ -64,9 +64,7 @@ function render(s) {
         ${s.roster.map(n=>s.players.find(p=>p.name===n)).map((p,i)=>`<span class="person">${p?face(p):`<span class="badge">${esc(s.roster[i][0])}</span>${esc(s.roster[i])}`}</span>`).join('')}</div></div>`;
       break;
     case 'ready':
-      if(s.options.length&&!s.topic){html+=topicCards(s,'player');break;}
       html+=msg(s.isFinal?'Финал · банк ×3':'Раунд '+s.round,s.turn===pid?'Вы начинаете!':'Начинает '+esc(nameOf(s.turn)),'hero')+
-        (s.topic?topicCards(s,'player'):'')+
         (s.isFinal?'':
           msg(teamLabel(me.team),s.players.filter(p=>p.active&&p.team===me.team&&p.id!==pid).map(p=>esc(p.name)).join(', ')||'Вы один в команде'));
       break;
@@ -77,7 +75,6 @@ function render(s) {
         s.nextTurn===pid?'Следующий ход ваш':!s.isFinal&&me.team===teamOf(s.turn)?'Можете подсказывать!':'Слушайте ответ';
       html+=`<section class="message hero ${mine?'mine':''}">
         <div class="kicker">${s.isFinal?'Финал · ×3':'Раунд '+s.round}</div>
-        ${s.topic?`<b>${topicLabel(s.topic)}</b>`:''}
         <div class="clock"></div><h2>${title}</h2><p>${hint}</p></section>`+
         (s.isFinal?msg('Банк · '+money(s.bank),'Цепочка · '+amount(s,s)):teamBanks(s));
       break;
@@ -96,7 +93,6 @@ function render(s) {
   if(s.round)html+=`<h3>Мой счёт за игру</h3><div class="personal">
     <span>Верно<b class="green">${me.totalRight}</b></span><span>Ошибки<b class="red">${me.totalWrong}</b></span><span>В банк<b>${money(me.totalBanked)}</b></span></div>`;
   $('#app').innerHTML=html;
-  document.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>api({type:'topicVote',pid,index:Number(b.dataset.topic)}));
 }
 start();
 </script></body></html>

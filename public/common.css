@@ -13,10 +13,9 @@ h1,h2,h3,b,strong{font-weight:800}
 h1,h2,h3{letter-spacing:-.04em;line-height:1.2}
 h1{font-size:clamp(23px,5.9vw,30px)}h2{font-size:20px}h3{font-size:17px}
 svg{display:block;flex:none}.icon{width:1.25em;height:1.25em}.mark{width:2.1em}
-.brand,.top,.person,.identity,.team,.pot,.legend,.spread,.heading,.prompt,.answer,.verdict,.ticket,.welcome a{display:flex;align-items:center;gap:9px}
+.brand,.top,.person,.identity,.team,.pot,.legend,.spread,.heading,.prompt,.answer,.verdict,.welcome a{display:flex;align-items:center;gap:9px}
 .brand{font:800 16px var(--display);letter-spacing:-.025em;text-transform:uppercase}
 .symbol{display:inline-block;width:1.26em;height:1.26em;vertical-align:-.25em;margin-right:.15em}
-.ticket .symbol{margin:0;width:1.08em;height:1.08em;color:var(--paint)}
 .brand .mark{width:2.6em}
 .wrap{width:min(100%,640px);margin:auto;padding:0 var(--pad) calc(24px + env(safe-area-inset-bottom))}
 .host,.player #app,.card,.controls,#join{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
@@ -25,7 +24,7 @@ svg{display:block;flex:none}.icon{width:1.25em;height:1.25em}.mark{width:2.1em}
 .pot b{font-size:16px;color:var(--ink)}.pot .icon{color:#ffd170}
 .heading,.spread,.prompt{justify-content:space-between}
 .heading{padding:5px 0;flex-wrap:wrap}
-.topic,.dim,small{color:var(--muted)}.topic{font-size:14px;overflow-wrap:anywhere}
+.dim,small{color:var(--muted)}
 .kicker{font-size:12px;letter-spacing:.13em;font-weight:800;text-transform:uppercase}
 .center{text-align:center}.hide{display:none!important}.green{color:var(--good)}.red{color:var(--bad)}.gold{color:var(--blue)}
 .card,.banks section,.duel section{padding:var(--pad);background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--line);min-width:0}
@@ -60,6 +59,17 @@ summary{cursor:pointer;color:var(--muted);padding:12px 0;font-weight:700;font-si
 .hero:before{background:repeating-linear-gradient(117deg,transparent 0 15px,#88caff19 15px 17px);mask-image:linear-gradient(80deg,transparent 50%,black)}
 .hero:after{background:repeating-radial-gradient(ellipse at center,transparent 0 12px,#ffffff1a 13px,transparent 14px);inset:30% -50% -150% 40%;transform:rotate(-25deg)}
 .hero .kicker{color:#b4d2ff}
+.rule-rows dt{font-weight:800;color:var(--blue)}
+.rule-panel .kicker{color:#83e5cb}
+.rule-panel .rule-rows>div{padding-block:12px;border-top:1px solid var(--line)}
+.rule-panel dd{margin-top:4px;font-size:17px}
+.quip{padding:14px 8px 6px;background:#282333;border-radius:var(--radius)}
+.quip .kicker{color:#ffd583;font-size:11px;margin:0 10px}
+.quip small{display:block;margin:3px 10px 6px}
+.quip button{justify-content:flex-start;text-align:left;background:none;border:none;padding:10px;
+ font-size:clamp(16px,4.5vw,19px);line-height:1.28;font-weight:700;gap:12px}
+.quip button span{align-self:flex-start;color:#ffd583;font-variant-numeric:tabular-nums}
+.quip button[aria-pressed=true]{color:#fff3cd;background:#56422e;box-shadow:inset 0 0 0 1px #ffd583}
 .scoreboard{text-align:center;padding:20px 10px 14px;background:radial-gradient(ellipse at 0 -12%,#155de7,transparent 62%),radial-gradient(ellipse at 100% -12%,#b82551,transparent 62%),#101c3b}
 .scoreboard:before{mask-image:linear-gradient(90deg,black,transparent 44% 56%,black)}
 .scoreboard:after{inset:60% -30% -110%;transform:none;opacity:.5}
@@ -120,18 +130,8 @@ td:last-child,th:last-child{text-align:right;padding-right:var(--pad);white-spac
 .duel .yes{background:#00815e}.duel .miss{background:#cd324e}
 .champion,.message{text-align:center;display:grid;justify-items:center;gap:10px}
 .champion>.icon{font-size:36px;color:#ffd360}
-/* Выбор темы */
-.ballot{text-align:center}
-.tickets{display:grid;gap:10px}
-.ticket{--paint:#81baff;--tint:#203d66;gap:12px;padding:12px;background:var(--control);border:1px solid var(--line);border-radius:15px;text-align:left;overflow-wrap:anywhere;justify-content:start}
-.ticket:nth-child(2){--paint:#ffbd83;--tint:#483024}
-.ticket:nth-child(3){--paint:#c2a0ff;--tint:#38295a}
-.ticket small{font-weight:800;font-size:.8em}.ticket span{display:grid;place-items:center;border-radius:14px;font-size:1.55em;background:var(--tint);width:1.9em;height:1.9em;flex:none}
-.ticket strong{margin-left:auto;white-space:nowrap;font-size:.8em;color:var(--paint)}
-.ticket.picked,.ticket.won{box-shadow:inset 0 0 0 2px var(--blue);background:#173464}
 .meter{height:6px;background:#283956;border-radius:10px;overflow:hidden}
 .meter div{height:100%;background:var(--blue)}
-.ballot p{font-size:14px}.ballot .dim{margin-top:-6px;font-size:13px}
 /* Телефон игрока */
 .player{max-width:510px}
 .player .brand{justify-content:center;padding:24px 0}
@@ -163,12 +163,11 @@ button.sel,.emojis button.sel{box-shadow:inset 0 0 0 2px var(--blue);background:
 }
 @media(max-width:370px){
  :root{--pad:10px}
- .pot .icon,.ticket small{display:none}.top{font-size:13px}.top .mark{width:22px}
+ .pot .icon{display:none}.top{font-size:13px}.top .mark{width:22px}
  .scores h2{font-size:16px}.switch button{padding:5px 8px}
  .identity{font-size:13px;gap:3px}.identity .avatar{font-size:15px}
  table{font-size:14px}thead th{font-size:11px}
  .roster button,.controls button,.player .roster button{font-size:14px;padding:8px 4px}
- .ticket{gap:7px;padding:9px}
 }
 @media(max-height:760px){
  .host,.controls{gap:8px}.live,.banks section{padding:9px 12px}

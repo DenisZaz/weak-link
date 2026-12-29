@@ -5,6 +5,7 @@
 <body><main class="wrap host" id="app"></main>
 <script src="/common.js"></script><script>
 let lastVoiceN = null, allStats = false, previousPhase = '', expanded = false;
+const markedQuips = new Set();
 const act = (type, extra = {}) => api({type,...extra});
 const btn = (label,type,cls='',extra={},off=false) =>
   `<button class="${cls}" data-act="${type}" data-x='${esc(JSON.stringify(extra))}' ${off?'disabled':''}>${label}</button>`;
@@ -34,6 +35,15 @@ function stats(s) {
       <button data-period="round" aria-pressed="${!allStats}">Раунд</button><button data-period="all" aria-pressed="${allStats}">Вся игра</button></div>`}</div>
     <div id="results">${statsTable(s,final||allStats)}</div></section>`;
 }
+function quipList(lines) {
+  if(!lines)return '';
+  return `<aside class="quip" aria-label="Реплики ведущего">
+    ${label('Реплики · Только ведущему')}
+    <small>Нажми, чтобы выделить</small>
+    ${lines.map((line,i)=>`<button data-quip="${i}" aria-pressed="${markedQuips.has(i)}">
+      <span aria-hidden="true">${i+1}</span>${esc(line)}</button>`).join('')}
+  </aside>`;
+}
 function roundResult(s) {
   if(s.isFinal) return card(`<h2>Финальный раунд окончен</h2>С учётом утроения в банк добавлено <strong>${money(s.bank)}</strong>`);
   const win=s.winningTeam;
@@ -48,7 +58,9 @@ function question(s) {
   const type = duel?'duelAnswer':'answer';
   return `<section class="card qa">
     <div class="spread"><b class="person">${who(id)}</b>${s.isFinal?label(duel?'Дуэль':'Финал'):teamLabel(teamOf(id))}</div>
-    <h2>${esc(s.q.q)}</h2><div class="answer">${icon('check')}<span>${esc(s.q.a)}</span></div>
+    <h2>${esc(s.q.q)}</h2>
+    ${s.q.audio?btn(icon('play')+'Воспроизвести на ТВ','playClip','primary',{seq:s.turnSeq},s.paused):''}
+    <div class="answer">${icon('check')}<span>${esc(s.q.a)}</span></div>
     ${duel?'':`<small>Дальше по кругу · <b>${esc(nameOf(s.nextTurn))}</b></small>`}
     </section>
     <div class="controls">
@@ -65,6 +77,7 @@ function lobby(s) {
     <div class="meter"><div style="width:${100*s.players.length/s.roster.length}%"></div></div>
     <p>${ready?'Составы закрепляются на всю игру.':'Покажите игрокам QR-код на экране ТВ.'}</p>
     <a href="/tv" target="_blank">${icon('tv')}Открыть экран ТВ${icon('arrow')}</a></section>`+
+    showRules()+
     (ready?teamBoard(s)+seating(s)+next('Начать игру','start',!balanced)+'<details><summary>Изменить список участников</summary>'+roster+'</details>':roster)+
     (ready?'':card('<h2>Добавить без телефона</h2><div class="roster">'+s.roster.filter(n=>!s.players.some(p=>p.name===n))
       .map(n=>btn(icon('plus')+esc(n),'addPlayer','',{name:n})).join('')+'</div>'))+
@@ -236,14 +249,25 @@ function bindBoard(s) {
     piece.oncontextmenu=e=>e.preventDefault();
   }
 }
+const showRules = () => btn(icon('tv')+'Правила на ТВ','rules','',{page:0});
+function rulePanel(s) {
+  const {page,count,title}=s.rules;
+  const last=page===count-1;
+  const back=s.phase==='lobby'?'К участникам':'К раунду';
+  return `<section class="card rule-panel">
+    ${label('На ТВ · Правила '+(page+1)+' из '+count)}
+    <h1>${esc(title)}</h1>${ruleRows(s.rules)}
+    </section><div class="row">`+
+    btn('Назад','rules','',{page:page-1},page===0)+
+    btn(last?back:'Далее','rules','primary',{page:last?null:page+1})+'</div>'+
+    (last?'':btn('Закрыть правила','rules','',{page:null}));
+}
 function prepare(s) {
-  const voting=s.options.length && !s.topic;
-  return (voting?topicCards(s,'host')+btn(s.voted?'Открыть результаты':'Случайная тема','revealTopic','primary'):'')+
-    `<div class="spread startinfo"><div>${s.topic?`<b>${topicLabel(s.topic)}</b><br>`:''}Начинает <b>${esc(nameOf(s.turn))}</b></div><b class="clock"></b></div>`+
-    (voting?'':next('Запустить таймер','go'));
+  return `<div class="spread startinfo"><div>Начинает <b>${esc(nameOf(s.turn))}</b></div><b class="clock"></b></div>`+
+    next('Запустить таймер','go')+showRules();
 }
 function render(s) {
-  const drafting=s.phase==='lobby' && s.players.length===s.roster.length;
+  const drafting=!s.rules && s.phase==='lobby' && s.players.length===s.roster.length;
   if(drag && drafting)return;
   if(!drafting){
     drag?.ghost?.remove();
@@ -251,21 +275,24 @@ function render(s) {
   }
   if(s.phase==='round' && lastVoiceN!==null && s.voiceN>lastVoiceN)toast('Банк по голосу · '+nameOf(s.turn),true);
   lastVoiceN=s.voiceN;
-  const changed=previousPhase!==s.phase;
-  if(changed){allStats=false; expanded=false; previousPhase=s.phase;}
+  const screen=s.rules?'rules'+s.rules.page:s.phase;
+  const changed=previousPhase!==screen;
+  if(changed){allStats=false; expanded=false; markedQuips.clear(); previousPhase=screen;}
   const title={ready:s.isFinal?'Финал · банк ×3':'Раунд '+s.round,roundEnd:'Итоги раунда '+s.round,eliminatePick:'Исключение',out:'Игрок выбывает',duelPick:'Финальная дуэль',duel:'Финальная дуэль',winner:'Итоги игры'};
   let h=`<header class="top">${mark}<b>Пульт ведущего</b>${s.round?`<span class="pot">${icon('coin')}Общий банк <b>${money(s.total)}</b></span>`:''}</header>`;
-  if(title[s.phase])h+=`<div class="heading"><h1>${title[s.phase]}</h1>${s.topic && s.phase==='roundEnd'?`<span class="topic">${topicLabel(s.topic)}</span>`:''}</div>`;
-  switch(s.phase) {
+  if(!s.rules && title[s.phase])h+=`<div class="heading"><h1>${title[s.phase]}</h1></div>`;
+  if(s.rules)h+=rulePanel(s);
+  else switch(s.phase) {
     case 'lobby': h+=lobby(s); break;
     case 'ready': h+=prepare(s); break;
     case 'round':
-      h+=`<div class="live hero"><div>${label(s.paused?'Пауза':s.isFinal?'Финал · ×3':'Раунд '+s.round)}<b>${s.isFinal?'Банк '+money(s.bank):topicLabel(s.topic||'Микс')}</b></div><strong class="clock"></strong></div>`+
+      h+=`<div class="live hero"><div><b>${s.paused?'Пауза':s.isFinal?'Финал · ×3':'Раунд '+s.round}</b>${s.isFinal?label('Банк '+money(s.bank)):''}</div><strong class="clock"></strong></div>`+
         (s.isFinal?'':teamBanks(s))+question(s)+
         `<details id="more" ${expanded?'open':''}><summary>Личная статистика</summary>${stats(s)}</details>`+btn('Завершить раунд досрочно','endRound','quiet');
       break;
     case 'roundEnd':
-      h+=roundResult(s)+(!s.isFinal&&!s.eliminationTeam?card(`<b>Выберите победителя после обсуждения</b><div class="row">${['blue','red'].map(team=>btn(teamLabel(team),'chooseWinner','',{team})).join('')}</div>`):'')+
+      h+=roundResult(s)+quipList(s.quips)+
+        (!s.isFinal&&!s.eliminationTeam?card(`<b>Выберите победителя после обсуждения</b><div class="row">${['blue','red'].map(team=>btn(teamLabel(team),'chooseWinner','',{team})).join('')}</div>`):'')+
         stats(s)+(s.canUndo?btn(icon('undo')+'Отменить и вернуться в раунд','undo'):'')+
         next(s.isFinal?'К финальной дуэли':'Обсудить исключение','openVoting',!s.isFinal&&!s.eliminationTeam);
       break;
@@ -279,24 +306,32 @@ function render(s) {
     case 'duel': h+=duelBoard(s)+question(s);break;
     case 'winner': h+=`<div class="hero champion">${icon('cup')}<h1>${esc(nameOf(s.winner))}</h1>Выигрыш · ${money(s.total)}</div>`+stats(s);break;
   }
-  if(s.phase!=='lobby')h+=`<details class="reset"><summary>Сброс</summary>${btn('Новая игра с теми же игроками','restart','danger')}</details>`;
+  if(!s.rules && s.phase!=='lobby')h+=`<details class="reset"><summary>Сброс</summary>${btn('Новая игра с теми же игроками','restart','danger')}</details>`;
   $('#app').innerHTML=h;
   if(changed && typeof window.scrollTo==='function')window.scrollTo(0,0);
   const more=$('#more');
   if(more)more.ontoggle=()=>{if(more.isConnected)expanded=more.open;};
+  document.querySelectorAll('[data-quip]').forEach(b=>b.onclick=()=>{
+    const i=Number(b.dataset.quip);
+    if(markedQuips.has(i))markedQuips.delete(i);
+    else markedQuips.add(i);
+    b.setAttribute('aria-pressed',String(markedQuips.has(i)));
+  });
   document.querySelectorAll('[data-period]').forEach(b=>b.onclick=()=>{
     allStats=b.dataset.period==='all';
     document.querySelectorAll('[data-period]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
     $('#results').innerHTML=statsTable(s,allStats);
   });
-  document.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>act('revealTopic',{index:Number(b.dataset.topic)}));
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
     const type=b.dataset.act, extra=JSON.parse(b.dataset.x);
     const prompt={restart:'Начать новую игру с теми же игроками?',wipe:'Очистить список игроков?',endRound:'Завершить раунд досрочно?',eliminate:'Исключить игрока '+nameOf(extra.id)+'?'};
     if(prompt[type]&&!confirm(prompt[type]))return;
     if(type==='autoTeams'||type==='clearTeams')selectedPlayer=null;
     b.disabled=true;
-    act(type,extra).then(r=>{if(!r)b.disabled=false;});
+    act(type,extra).then(r=>{
+      if(!r || type==='playClip')b.disabled=false;
+      if(r && type==='playClip')b.innerHTML=icon('play')+'Повторить на ТВ';
+    });
   });
   if(drafting){bindBoard(s);bindSeats(s);}
 }

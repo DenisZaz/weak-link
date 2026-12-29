@@ -87,7 +87,12 @@ function duelBoard(s) {
   }).join('') + '</div>';
 }
 
-// Одни и те же знаки на телевизоре и в пультах, независимо от набора эмодзи ОС.
+function ruleRows({rows}) {
+  return `<dl class="rule-rows">${rows.map(([key,text])=>
+    `<div><dt>${esc(key)}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>`;
+}
+
+// Значки тем в редакторе вопросов.
 const topicArt = new Map([
   ["Опять 31-е","M12 2 6 10h3l-5 5h4l-5 5h18l-5-5h4l-5-5h3ZM12 20v2"],
   ["Что за год вообще?","M2 5q0-2 2-2h16q2 0 2 2v12q0 2-2 2h-9l-6 3v-3H4q-2 0-2-2ZM7 9l2-1 1 1m4 0 1-1 2 1m-9 4q4 5 8 0"],
@@ -108,23 +113,4 @@ const topicArt = new Map([
 function pictogram(t) {
   const d=topicArt.get(t)||'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z';
   return `<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-}
-const topicLabel = t => pictogram(t)+' '+esc(t);
-function topicCards(s, role) {
-  const tv = role === 'tv';
-  const n = s.players.filter(p => p.active).length;
-  const title = s.topic ? (s.draw ? 'Выбор жребия' : 'Тема раунда') : 'Выберите тему';
-  const cards = s.options.map((t, i) => {
-    const mine = s.myChoice === i;
-    const clickable = !s.topic && (role === 'player' || (role === 'host' && !s.voted));
-    const tag = clickable ? 'button' : 'div';
-    const mark = s.topic ? (s.voted ? s.counts[i] + ' из ' + s.voted : '') : mine ? '✓' : '';
-    return `<${tag} class="ticket ${s.topic === t ? 'won' : mine && !s.topic ? 'picked' : ''}"
-      ${clickable ? 'data-topic="' + i + '" aria-pressed="' + mine + '"' : ''}>
-      <small>0${i + 1}</small><span>${pictogram(t)}</span><b>${esc(t)}</b><strong>${mark}</strong></${tag}>`;
-  }).join('');
-  return `<section class="ballot ${tv ? 'wall' : 'card'} ${s.topic ? 'revealed' : ''}">
-    <h2>${title}</h2><div class="tickets">${cards}</div>
-    ${s.topic ? '' : `<div class="meter"><div style="width:${100*s.voted/n}%"></div></div>
-    <p>Проголосовали · ${s.voted} / ${n}</p><p class="dim">${tv ? 'Выберите тему на телефоне' : role === 'player' ? 'Выбор можно изменить до конца голосования' : s.voted ? 'При равенстве голосов решит жребий' : 'Дождитесь голосов или выберите тему'}</p>`}</section>`;
 }

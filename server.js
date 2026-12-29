@@ -73,15 +73,29 @@ catch { /* новой партии сохранения нет */ }
 
 const URL_BASE = `http://${lanIp()}:${PORT}`;
 const clients = new Set();
+// Текст в банке остаётся ключом для редактора и истории сыгранных вопросов.
+const CLIPS = new Map([
+  ['Какая программа с зелёным цветком сообщала о новом сообщении звуком «а-оу»?',
+    { id:'1', file:'clip-icq.mp3', prompt:'Какая программа сообщала о новом сообщении вот таким звуком?' }],
+  ['Из какого фильма про вампиров в осенние видео с туманом и дождём попала песня Eyes on Fire с протяжным «хоа-хоа-хоа»?',
+    { id:'2', file:'clip-eyes.mp3', prompt:'Из какого фильма про вампиров эта песня?' }]
+]);
+function clipFor(view) {
+  const clip = CLIPS.get(view.q?.q);
+  return clip && fs.existsSync(path.join(__dirname, clip.file)) ? clip : null;
+}
 
 function send(c) {
   const view = game.view(c.role, c.pid);
+  if (c.role === 'host') {
+    const clip = clipFor(view);
+    if (clip) view.q = { ...view.q, q:clip.prompt, audio:true };
+  }
   view.url = URL_BASE;
   c.res.write(`data: ${JSON.stringify(view)}\n\n`);
 }
 function broadcast() {
   clients.forEach(send);
-  // Параллельные голоса не должны перезаписать более свежее состояние.
   try {
     fs.writeFileSync(SAVE + '.tmp', JSON.stringify(game.dump()));
     fs.renameSync(SAVE + '.tmp', SAVE);
@@ -104,12 +118,13 @@ PAGES['/studio.css'] = 'studio.css';
 PAGES['/music.js'] = 'music.js';
 PAGES['/arena.svg'] = 'arena.svg';
 const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', woff2: 'font/woff2', svg: 'image/svg+xml' };
-// Раздаём только эти три записи из корня игры, без доступа к остальным файлам.
+// Только разрешённые записи, без доступа к остальным файлам игры.
 const MUSIC = new Map([
   ['/music/round', '180-seconds-round.mp3'],
   ['/music/final', 'final-round-sting-bed.mp3'],
   ['/music/voting', 'voting-bed.mp3']
 ]);
+for (const {id,file} of CLIPS.values()) MUSIC.set('/clip/'+id,file);
 
 function json(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -143,7 +158,8 @@ http.createServer((req, res) => {
     const role = url.searchParams.get('role');
     if (!['tv', 'host', 'player'].includes(role)) return json(res, 400, { error: 'role' });
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-    const c = { res, role, pid: url.searchParams.get('pid') };
+    const c = { res, role, pid: url.searchParams.get('pid'),
+      clips: (url.searchParams.get('clips') || '').split(',') };
     clients.add(c); send(c);
     req.on('close', () => clients.delete(c));
     return;
@@ -155,7 +171,19 @@ http.createServer((req, res) => {
     req.on('end', () => {
       try {
         const a = JSON.parse(body);
-        game.tick();
+        if (game.tick()) broadcast();
+        if (a.type === 'playClip') {
+          const v = game.view('host');
+          const clip = clipFor(v);
+          if (!clip || v.paused || !['round','duel'].includes(v.phase) || a.seq !== v.turnSeq)
+            throw new Error('Вставка недоступна на этом ходу');
+          const screens = [...clients].filter(c => c.role === 'tv' && c.clips.includes(clip.id));
+          if (!screens.length) throw new Error('На ТВ нажмите «Включить звук» и дождитесь загрузки записи');
+          // Одноразовая команда не меняет таймер и не повторяется при переподключении.
+          const event = JSON.stringify({id:clip.id, seq:v.turnSeq});
+          for (const screen of screens) screen.res.write(`event: clip\ndata: ${event}\n\n`);
+          return json(res, 200, {ok:true});
+        }
         if (a.type === 'join') {
           // тот же игрок вернулся с новой вкладки или телефона
           const name = String(a.name || '').trim().toLowerCase();
@@ -165,8 +193,7 @@ http.createServer((req, res) => {
           game.addPlayer(id, a.name, a.emoji); broadcast();
           return json(res, 200, { id });
         }
-        if (a.type === 'topicVote') game.vote(a.pid, a.index);
-        else if (a.type === 'questionsDefault') {
+        if (a.type === 'questionsDefault') {
           return json(res, 200, { questions: loadQuestions(QDEFAULT) });
         } else if (a.type === 'questionsGet') {
           return json(res, 200, { questions: game.getQuestions() });
