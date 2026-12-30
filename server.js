@@ -68,8 +68,27 @@ function lanIp() {
 
 const questions = loadQuestions();
 const game = createGame(questions);
-try { game.load(JSON.parse(fs.readFileSync(SAVE, 'utf8'))); console.log('Продолжаем сохранённую партию (сброс: удалить save.json)'); }
-catch { /* новой партии сохранения нет */ }
+// Случайный ключ телефона отделён от публичного id на экране.
+const sessions = new Map();
+try {
+  const saved = JSON.parse(fs.readFileSync(SAVE, 'utf8'));
+  game.load(saved);
+  for (const [id, key] of saved.sessions || []) sessions.set(id, key);
+  console.log(saved.s.version === 3 ? 'Продолжаем сохранённую партию' : 'Участники из старой партии перенесены в лобби');
+} catch { /* новой партии сохранения нет */ }
+
+function playerId(req) {
+  const key = req.headers.cookie?.match(/(?:^|;\s*)wlPlayer=([^;]+)/)?.[1];
+  if (key) for (const [id, secret] of sessions) if (key === secret) return id;
+  return null;
+}
+function joinPhone(res, id) {
+  const key = crypto.randomUUID();
+  sessions.set(id, key);
+  res.setHeader('Set-Cookie', 'wlPlayer=' + key + '; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax');
+  broadcast();
+  return json(res, 200, { id });
+}
 
 const URL_BASE = `http://${lanIp()}:${PORT}`;
 const clients = new Set();
@@ -85,8 +104,21 @@ function clipFor(view) {
   return clip && fs.existsSync(path.join(__dirname, clip.file)) ? clip : null;
 }
 
+const online = id => [...clients].some(c => c.role === 'player' && c.pid === id);
+function needsPresence(c) {
+  return c.role === 'host' || (c.role === 'player' && !c.pid);
+}
+function refreshPresence() {
+  const phase = game.view('tv').phase;
+  for (const c of clients) {
+    if (needsPresence(c) && (c.role === 'player' || ['voting','tieBreak'].includes(phase))) send(c);
+  }
+}
 function send(c) {
   const view = game.view(c.role, c.pid);
+  if (needsPresence(c)) {
+    view.offline = view.players.filter(p => !online(p.id)).map(p => p.id);
+  }
   if (c.role === 'host') {
     const clip = clipFor(view);
     if (clip) view.q = { ...view.q, q:clip.prompt, audio:true };
@@ -97,7 +129,7 @@ function send(c) {
 function broadcast() {
   clients.forEach(send);
   try {
-    fs.writeFileSync(SAVE + '.tmp', JSON.stringify(game.dump()));
+    fs.writeFileSync(SAVE + '.tmp', JSON.stringify({ ...game.dump(), sessions:[...sessions] }));
     fs.renameSync(SAVE + '.tmp', SAVE);
   } catch (err) {
     console.error('Не удалось сохранить партию', err.message);
@@ -158,10 +190,14 @@ http.createServer((req, res) => {
     const role = url.searchParams.get('role');
     if (!['tv', 'host', 'player'].includes(role)) return json(res, 400, { error: 'role' });
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-    const c = { res, role, pid: url.searchParams.get('pid'),
+    const c = { res, role, pid: role === 'player' ? playerId(req) : null,
       clips: (url.searchParams.get('clips') || '').split(',') };
     clients.add(c); send(c);
-    req.on('close', () => clients.delete(c));
+    if (c.pid) refreshPresence();
+    req.on('close', () => {
+      clients.delete(c);
+      if (c.pid) refreshPresence();
+    });
     return;
   }
   if (req.method === 'POST' && url.pathname === '/api') {
@@ -188,12 +224,20 @@ http.createServer((req, res) => {
           // тот же игрок вернулся с новой вкладки или телефона
           const name = String(a.name || '').trim().toLowerCase();
           const old = game.view('tv').players.find(p => p.name.toLowerCase() === name);
-          if (old && ![...clients].some(c => c.pid === old.id)) return json(res, 200, { id: old.id });
+          if (old) {
+            if (online(old.id)) throw new Error('Этот игрок уже подключён');
+            return joinPhone(res, old.id);
+          }
           const id = crypto.randomUUID();
-          game.addPlayer(id, a.name, a.emoji); broadcast();
-          return json(res, 200, { id });
+          game.addPlayer(id, a.name, a.emoji);
+          return joinPhone(res, id);
         }
-        if (a.type === 'questionsDefault') {
+        if (a.type === 'vote' || a.type === 'decide') {
+          // На пульте можно передать голос только за участника без подключения.
+          const pid = a.offlineId || playerId(req);
+          if (a.offlineId && online(pid)) throw new Error('Игрок уже подключён, он голосует со своего телефона');
+          game.vote(pid, a);
+        } else if (a.type === 'questionsDefault') {
           return json(res, 200, { questions: loadQuestions(QDEFAULT) });
         } else if (a.type === 'questionsGet') {
           return json(res, 200, { questions: game.getQuestions() });
@@ -207,6 +251,11 @@ http.createServer((req, res) => {
           if (!Object.hasOwn(game.host, a.type)) throw new Error('Неизвестное действие');
           if (a.type === 'addPlayer') a.id = crypto.randomUUID();
           game.host[a.type](a);
+          if (a.type === 'removePlayer' || a.type === 'wipe') {
+            if (a.type === 'wipe') sessions.clear();
+            else sessions.delete(a.id);
+            for (const c of clients) if (c.pid && !sessions.has(c.pid)) c.pid = null;
+          }
         }
         broadcast();
         json(res, 200, { ok: true });

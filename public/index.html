@@ -11,12 +11,12 @@
 </div>
 <script src="/common.js"></script><script>
 $('#logo').innerHTML = brand;
-let pid = null; try { pid = localStorage.getItem('pid'); } catch {}
+let pid = null;
 let es = null, chosen = null, name = null;
 
 function start() {
   if (es) es.close();
-  es = connect('role=player&pid=' + encodeURIComponent(pid || ''), render);
+  es = connect('role=player', render);
 }
 
 function showJoin(s) {
@@ -24,39 +24,40 @@ function showJoin(s) {
   $('#joined').textContent = s.players.length + ' / ' + s.roster.length + ' в игре';
   const lobby = s.phase === 'lobby';
   const player = n => s.players.find(p => p.name === n);
-  const available = n => lobby ? !player(n) : !!player(n);
+  const available = n => player(n) ? !!s.offline?.includes(player(n).id) : lobby;
   if (!name || !available(name)) name = null;
   $('#roster').innerHTML = s.roster.map(n =>
     `<button type="button" class="${name === n ? 'sel' : ''}" data-name="${esc(n)}" ${available(n) ? '' : 'disabled'}>
       <span class="badge">${player(n)?.emoji || (name === n && chosen) || esc(n[0])}</span>${esc(n)}<i>${name === n ? '✓' : ''}</i></button>`).join('');
   document.querySelectorAll('[data-name]').forEach(b => b.onclick = () => { name = b.dataset.name; showJoin(state); });
-  $('#emojis').classList.toggle('hide', !lobby);
-  $('#hint').textContent = lobby ? 'Выберите аватар' : 'Выберите своё имя, чтобы вернуться в игру';
+  const joining = lobby && !player(name);
+  $('#emojis').classList.toggle('hide', !joining);
+  $('#hint').textContent = joining ? 'Выберите аватар' : name ? 'Ваша карточка уже в игре' : 'Выберите своё имя, чтобы вернуться в игру';
   const taken = new Set(s.players.map(p => p.emoji));
   if (chosen && taken.has(chosen)) chosen = null;
   $('#emojis').innerHTML = s.emojis.map(e =>
     `<button type="button" data-e="${e}" class="${e === chosen ? 'sel' : ''}" ${taken.has(e) ? 'disabled' : ''}>${e}</button>`).join('');
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { chosen = b.dataset.e; showJoin(state); });
-  $('#joinBtn').disabled = !name || (lobby && !chosen);
+  $('#joinBtn').disabled = !name || (joining && !chosen);
 }
 $('#join').onsubmit = async e => {
   e.preventDefault();
   const d = await api({ type: 'join', name, emoji: chosen });
   if (!d) return;
-  pid = d.id; try { localStorage.setItem('pid', pid); } catch {}
   start();
 };
 
 const msg = (title, help='', cls='')=>`<section class="message ${cls||'card'}"><h2>${title}</h2><p>${help}</p></section>`;
 function render(s) {
+  pid=s.me;
   const me=s.players.find(p=>p.id===pid);
   if(!me)return showJoin(s);
   $('#join').classList.add('hide');
   const bank=msg(money(s.total),'Общий банк','hero');
   let html=`<header class="spread profile"><b class="person">${face(me)}</b>
-    ${me.team && me.active && !s.isFinal?teamLabel(me.team):s.round?'Раунд '+s.round:'Лобби'}</header>`;
+    ${s.isFinal?'Финал':s.round?'Раунд '+s.round:'Лобби'}</header>`;
   if(s.phase==='winner')html+=`<div class="hero champion">${icon('cup')}<h1>${s.winner===pid?'Вы победили!':esc(nameOf(s.winner))}</h1>Выигрыш · ${money(s.total)}</div>`;
-  else if(!me.active)html+=msg('Вы выбыли','Можно болеть за оставшихся игроков.','hero')+bank;
+  else if(!me.active && !s.ballot)html+=msg('Вы выбыли','Можно болеть за оставшихся игроков.','hero')+bank;
   else switch(s.phase) {
     case 'lobby':
       html+=msg('Вы в игре',s.players.length===s.roster.length?'Ждём старта игры':'Ждём остальных игроков','hero')+
@@ -64,35 +65,53 @@ function render(s) {
         ${s.roster.map(n=>s.players.find(p=>p.name===n)).map((p,i)=>`<span class="person">${p?face(p):`<span class="badge">${esc(s.roster[i][0])}</span>${esc(s.roster[i])}`}</span>`).join('')}</div></div>`;
       break;
     case 'ready':
-      html+=msg(s.isFinal?'Финал · банк ×3':'Раунд '+s.round,s.turn===pid?'Вы начинаете!':'Начинает '+esc(nameOf(s.turn)),'hero')+
-        (s.isFinal?'':
-          msg(teamLabel(me.team),s.players.filter(p=>p.active&&p.team===me.team&&p.id!==pid).map(p=>esc(p.name)).join(', ')||'Вы один в команде'));
+      html+=msg(s.isFinal?'Финал · банк ×3':'Раунд '+s.round,s.turn===pid?'Вы начинаете!':'Начинает '+esc(nameOf(s.turn)),'hero')+bank;
       break;
     case 'round': {
       const mine=s.turn===pid&&!s.paused;
       const title=s.paused?'Пауза':mine?'Ваш ход':'Отвечает '+esc(nameOf(s.turn));
       const hint=s.paused?'Ждём продолжения':mine?(s.chain?'До вопроса можно сказать «Банк»':'Слушайте вопрос ведущего'):
-        s.nextTurn===pid?'Следующий ход ваш':!s.isFinal&&me.team===teamOf(s.turn)?'Можете подсказывать!':'Слушайте ответ';
+        s.nextTurn===pid?'Следующий ход ваш':'Слушайте ответ';
       html+=`<section class="message hero ${mine?'mine':''}">
         <div class="kicker">${s.isFinal?'Финал · ×3':'Раунд '+s.round}</div>
         <div class="clock"></div><h2>${title}</h2><p>${hint}</p></section>`+
-        (s.isFinal?msg('Банк · '+money(s.bank),'Цепочка · '+amount(s,s)):teamBanks(s));
+        msg('Банк раунда · '+money(s.bank),'Цепочка · '+amount(s));
       break;
     }
-    case 'eliminatePick':
-      html+=(me.team===s.eliminationTeam?msg('Ваша команда выбирает','Обсудите, кто из вас покинет игру.','hero'):
-        msg('Вы остаётесь в игре',eliminationNote(s),'hero'))+teamBanks(s);break;
-    case 'out': html+=msg(esc(nameOf(s.out))+' покидает игру','Ждём следующий раунд','hero');break;
+    case 'voting': {
+      const b=s.ballot;
+      if(me.active&&!b.cast.includes(pid))html+=voteOptions(s,pid);
+      else html+=msg(me.active?'Голос принят':'Вы выбыли','Ждём вскрытия голосов на ТВ','hero');
+      html+=msg('Проголосовали '+b.cast.length+' из '+b.order.length);
+      break;
+    }
+    case 'reveal':
+      html+=msg('Открыто '+s.ballot.revealed.length+' из '+s.ballot.order.length,'Кто против кого','hero')+voteLog(s);
+      break;
+    case 'tieBreak':
+      html+=pid===s.stronger?voteOptions(s,pid):msg('Ничья','Решает '+esc(nameOf(s.stronger)),'hero');
+      break;
+    case 'results':
+      html+=msg('Голосование завершено','Ведущий объявит, кто выбывает','hero');
+      break;
+    case 'out':
+      html+=msg(pid===s.out?'Вы выбыли':esc(nameOf(s.out))+' покидает игру','В игре осталось '+seats(s).length,'hero');
+      break;
     case 'duelPick': case 'duel':
       html+=msg('Финальная дуэль',!s.duel.turn?'Первого игрока выбирает '+esc(nameOf(s.stronger)):
         s.duel.turn===pid?'Ваш вопрос!':'Отвечает '+esc(nameOf(s.duel.turn)),'hero')+duelBoard(s);break;
     case 'roundEnd':
-      html+=msg(s.isFinal?'Раунд окончен':s.winningTeam?teamName(s.winningTeam)+' победили':'Ничья команд','В общий банк +'+money(s.bank)+(s.isFinal?'':' · '+eliminationNote(s)),'hero')+
-        (s.isFinal?'':teamBanks(s));
+      html+=msg('В общий банк +'+money(s.bank),s.isFinal?'Банк финального раунда утроен':'Впереди тайное голосование','hero')+bank;
   }
-  if(s.round)html+=`<h3>Мой счёт за игру</h3><div class="personal">
+  if(s.ballot&&s.stronger)html+=`<section class="card">
+    <div class="kicker">Итоги раунда</div>
+    <div class="spread"><span class="green">Сильнейшее звено</span><b>${esc(nameOf(s.stronger))}</b></div>
+    <div class="spread"><span class="red">Слабейшее звено</span><b>${esc(nameOf(s.weaker))}</b></div>
+    </section>`;
+  if(me.totalRight!==undefined)html+=`<h3>Мой счёт за игру</h3><div class="personal">
     <span>Верно<b class="green">${me.totalRight}</b></span><span>Ошибки<b class="red">${me.totalWrong}</b></span><span>В банк<b>${money(me.totalBanked)}</b></span></div>`;
   $('#app').innerHTML=html;
+  bindVotes(s);
 }
 start();
 </script></body></html>

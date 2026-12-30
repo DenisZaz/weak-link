@@ -24,9 +24,9 @@ player(pview(null),null);
 ROSTER.forEach((name,i)=>g.addPlayer('p'+i,name,EMOJIS[i]));
 host(v());tv(g.view('tv'));player(pview('p0'),'p0');
 const lobby=host(v());
-assert(lobby.includes('Распределите команды'));
-assert.equal(lobby.match(/data-piece=/g).length,ROSTER.length);
-assert(lobby.includes('data-zone="blue"')&&lobby.includes('data-zone="red"'));
+assert(lobby.includes('Начать игру'));
+assert.equal(lobby.match(/data-seat="/g).length,ROSTER.length);
+assert(!lobby.includes('data-zone='));
 assert(lobby.includes('Правила на ТВ'));
 for(let page=0;page<5;page++){
   h.rules({page});
@@ -42,8 +42,6 @@ for(let page=0;page<5;page++){
 }
 h.rules({page:null});
 assert(tv(g.view('tv')).includes('id="qr"'));
-h.autoTeams();
-const originalTeams=v().players.map(p=>p.team);
 const seenQuips=new Set();
 h.start();
 let rounds=0;while(v().phase==='ready'){
@@ -53,7 +51,6 @@ let rounds=0;while(v().phase==='ready'){
  assert(!host(v()).includes('revealTopic'));
  let a=host(v());assert(a.includes('Запустить таймер'));assert(!a.includes('Распределите команды'));
  assert(!a.includes('data-piece='));
- assert.deepEqual(v().players.map(p=>p.team),originalTeams);
  tv(g.view('tv'));g.view('tv').players.forEach(p=>player(pview(p.id),p.id));
  h.go();
  a=host(v());assert(a.includes('Верно'));assert(a.includes('БАНК'));
@@ -63,7 +60,10 @@ let rounds=0;while(v().phase==='ready'){
  assert(withClip.includes('Воспроизвести на ТВ'));
  assert(withClip.includes('&quot;seq&quot;:'+v().turnSeq));
  assert.match(host({...clipState,paused:true}),/data-act="playClip"[^>]+disabled/);
- a=tv(g.view('tv'));if(!v().isFinal)assert(a.includes('team-stage'));
+ a=tv(g.view('tv'));assert.equal(a.match(/class="ladder"/g).length,1);
+ assert.equal(a.match(/class="step /g).length,v().CHAIN.length);
+ assert(a.includes('Банк раунда') && a.includes('В цепочке'));
+ assert(!a.includes('undefined'));
  assert(a.includes('class="dial"'));
  assert(!a.includes(v().q.a));
  assert(!player(pview(v().turn),v().turn).includes(v().q.a));
@@ -81,34 +81,62 @@ let rounds=0;while(v().phase==='ready'){
    seenQuips.add(line);
  }
  assert(!results.includes('class="ticket '));
- assert(results.includes('data-period="all"'));
- const current=hostContext.statsTable(v(),false);
- const total=hostContext.statsTable(v(),true);
- assert.equal(current.match(/scope="row"/g).length,ROSTER.length-rounds);
- assert.equal(total.match(/scope="row"/g).length,ROSTER.length);
- const names=v().players.filter(p=>p.active).map(p=>p.name);
- assert.equal(names.sort((x,y)=>current.indexOf(x)-current.indexOf(y))[0],v().players.find(p=>p.id===v().stronger).name);
- assert(current.includes('Сильное звено') && current.includes('Слабое звено'));
- assert(!total.includes('Сильное звено'));
  tv(g.view('tv'));g.view('tv').players.forEach(p=>player(pview(p.id),p.id));
  if(!v().isFinal){
- assert.equal(results.includes('data-act="chooseWinner"'),rounds%2===0);
- if(rounds%2===0)h.chooseWinner({team:'red'});
- assert.deepEqual(v().quips,lines);
- h.openVoting();
- assert.equal(v().quips,undefined);
- const target=rounds%2?'blue':'red';
- assert.equal(v().eliminationTeam,target);
- const expected=(target==='blue'?'Синие':'Красные')+' выбирают';
- assert(host(v()).includes(expected));
- assert(tv(g.view('tv')).includes(expected));
- for(const p of v().players.filter(p=>p.active)){
-   const screen=player(pview(p.id),p.id);
-   assert(screen.includes(p.team===target?'Ваша команда выбирает':'Вы остаётесь в игре'));
- }
- a=host(v());assert(a.includes('data-act="eliminate"'));tv(g.view('tv'));
- g.view('tv').players.forEach(p=>player(pview(p.id),p.id));
- h.eliminate({id:v().eligible[0]});host(v());tv(g.view('tv'));h.nextRound();
+   assert(!results.includes('data-period="all"'));
+   assert(!results.includes('Сильнейшее звено'));
+   assert(results.includes('Открыть голосование'));
+   h.openVoting();
+   assert.equal(v().quips,undefined);
+   const ids=v().ballot.order;
+   assert(tv(g.view('tv')).includes('Тайное голосование'));
+   assert(!host(v()).includes('data-act="revealVote"'));
+   assert(host({...v(),offline:[ids[0]]}).includes('data-proxy="'+ids[0]+'"'));
+   for(const p of v().players) {
+     const screen=player(pview(p.id),p.id);
+     assert(!screen.includes('data-vote="'+p.id+'"'));
+     assert(!screen.includes('Мой счёт'));
+     assert.equal((screen.match(/data-vote=/g)||[]).length,p.active?ids.length-1:0);
+   }
+   for(const [i,id] of ids.entries()){
+     const target=rounds===0?ids[(i+1)%ids.length]:id===ids[0]?ids[1]:ids[0];
+     g.vote(id,{round:v().round,id:target,type:'vote'});
+     assert(player(pview(id),id).includes('Голос принят'));
+   }
+   for(const [index,id] of ids.entries()){
+     assert(host(v()).includes('data-act="revealVote"'));
+     h.revealVote({index});
+     const reveal=tv(g.view('tv'));
+     assert(reveal.includes('Голос '+(index+1)+' из '+ids.length));
+     assert(reveal.includes(v().players.find(p=>p.id===id).name));
+     assert(!reveal.includes('Сильнейшее'));
+     assert(!host(v()).includes('data-period='));
+   }
+   assert(host(v()).includes('Показать статистику на ТВ'));
+   h.showResults();
+   if(rounds===0){
+     assert(tv(g.view('tv')).includes('Голоса разделились'));
+     assert(host(v()).includes('Решает'));
+     for(const id of ids)assert.equal(player(pview(id),id).includes('data-vote='),id===v().stronger);
+     g.vote(v().stronger,{type:'decide',round:v().round,id:ids[1]});
+   }
+   const table=tv(g.view('tv'));
+   assert(table.includes('Сильнейшее')&&table.includes('Слабейшее'));
+   assert(host(v()).includes('data-act="eliminate"'));
+   assert(host(v()).includes('data-period="all"'));
+   const current=hostContext.statsTable(v(),false);
+   const total=hostContext.statsTable(v(),true);
+   assert.equal(current.match(/scope="row"/g).length,ROSTER.length-rounds);
+   assert.equal(total.match(/scope="row"/g).length,ROSTER.length);
+   const names=v().players.filter(p=>p.active).map(p=>p.name);
+   assert.equal(names.sort((x,y)=>current.indexOf(x)-current.indexOf(y))[0],v().players.find(p=>p.id===v().stronger).name);
+   assert(current.includes('Сильнейшее звено') && current.includes('Слабейшее звено'));
+   assert(!total.includes('Сильнейшее звено'));
+   h.eliminate();
+   assert(host(v()).includes('Прощайте'));
+   assert(tv(g.view('tv')).includes('Прощайте'));
+   assert(player(pview(v().out),v().out).includes('Вы выбыли'));
+   h.nextRound();
  }else{h.openVoting();host(v());tv(g.view('tv'));h.duelStart({id:v().duel.a});while(v().phase==='duel'){host(v());tv(g.view('tv'));h.duelAnswer({ok:v().duel.turn===v().duel.a});}host(v());tv(g.view('tv'));g.view('tv').players.forEach(p=>player(pview(p.id),p.id));}
  rounds++;
 }

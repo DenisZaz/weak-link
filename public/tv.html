@@ -123,7 +123,7 @@ function trackWindow(s) {      // при каждой смене хода отк
 
 /* ---------- Экран ---------- */
 function sounds(s) {
-  const key = s.players.length + s.phase + s.chain + s.bank + JSON.stringify(s.teams) + s.turn + s.last + (s.duel ? JSON.stringify(s.duel.marks) : '');
+  const key = s.players.length + s.phase + s.chain + s.bank + (s.ballot?.revealed.length||0) + s.turn + s.last + (s.duel ? JSON.stringify(s.duel.marks) : '');
   if (key === prevKey) return; const first = !prevKey; prevKey = key;
   if (first) return;
   if (s.phase === 'round' && s.last === 'right') beep(880, .2);
@@ -133,6 +133,8 @@ function sounds(s) {
     if (s.reason === 'max') [523, 659, 784, 1047].forEach((f, i) => beep(f, .3, 'triangle', i * .12));
     else { beep(300, .3, 'square'); beep(200, .6, 'square', .3); }
   }
+  if (s.phase === 'reveal') { beep(392,.18,'triangle'); beep(587,.28,'sine',.09); }
+  if (s.phase === 'tieBreak' || s.phase === 'results') beep(523,.5,'triangle');
   if (s.phase === 'out') { beep(220, .4, 'sawtooth'); beep(165, .4, 'sawtooth', .35); beep(110, 1, 'sawtooth', .7); }
   if (s.phase === 'winner') [523, 659, 784, 1047].forEach((f, i) => beep(f, .5, 'triangle', i * .18));
   if (s.phase === 'round' && s.last) { document.body.classList.remove('flash-right', 'flash-wrong', 'flash-bank');
@@ -141,28 +143,74 @@ function sounds(s) {
 function lineup(list,turn) {
   return `<div class="lineup">${list.map(p=>`<b class="${p.id===turn?'current':''}">${face(p)}</b>`).join('')}</div>`;
 }
-function teamPanel(s,t,playing=false) {
-  const b=t==='final'?s:s.teams[t];
-  const active=playing&&(t==='final'||teamOf(s.turn)===t);
-  const players=s.players.filter(p=>p.active&&(t==='final'||p.team===t));
-  return `<section class="panel team-${t} ${active?'active':''} ${s.winningTeam===t?'won':''}">
-    <h2>${t==='final'?'Банк раунда':teamLabel(t)}</h2>
-    ${s.phase!=='ready'?`<strong>${money(b.bank)}</strong>`:''}
-    ${playing?`<div class="ladder">${s.CHAIN.map((v,i)=>`<div class="step ${i<b.chain?'done':''} ${i===b.chain?'next':''}">
-    <small>0${i+1}</small><b>${money(v)}</b>${i<b.chain?icon('check'):''}</div>`).join('')}</div>`:''}
-    ${players.length?lineup(players,playing?s.turn:null):'<span class="waiting">Команда выбыла</span>'}
-  </section>`;
+function roundStage(s) {
+  const hint = s.paused ? ['pause','Пауза'] : ({
+    right:['check','Верно'], wrong:['cross','Цепочка сгорела'], bank:['coin','В банке']
+  })[s.last] || ['play','Раунд начался'];
+  return `<div class="arena">
+    <section class="ladder" aria-label="Денежная цепочка">
+      ${s.CHAIN.map((v,i)=>`<div class="step ${i<s.chain?'done':''} ${i===s.chain-1?'current':''} ${i===s.chain?'next':''}">
+        <small>${String(i+1).padStart(2,'0')}</small><b>${money(v)}</b>
+        ${i<s.chain?icon('check'):i===s.chain?icon('arrow'):i===s.CHAIN.length-1?icon('cup'):''}</div>`).join('')}
+    </section>
+    <section class="middle">
+      <div class="dial"><div class="ticks"></div><div class="clock"></div>
+        <div class="kicker">${s.paused?'Пауза':'Осталось'}</div></div>
+      <div class="turnbox"><div class="kicker">Отвечает</div>
+        <h1>${who(s.turn)}</h1>
+        <div class="up-next">Дальше · ${esc(nameOf(s.nextTurn))}</div>
+      </div>
+    </section>
+    <section class="vault">
+      <div class="kicker">Банк раунда${s.isFinal?' ×3':''}</div>
+      <strong>${money(s.bank)}</strong>
+      <div class="meter"><div style="width:${100*s.bank/s.MAX}%"></div></div>
+      <div class="kicker">В цепочке</div><b>${amount(s)}</b>
+      <div class="feedback ${s.paused?'':s.last||''}">${icon(hint[0])}${hint[1]}</div>
+    </section>
+  </div>${lineup(seats(s),s.turn)}`;
 }
-const teams = s=>`<div class="team-summary">${teamPanel(s,'blue')}${teamPanel(s,'red')}</div>`;
-function middle(s) {
-  return `<section class="middle">
-    <div class="dial"><div class="ticks"></div><div class="clock"></div>
-      <div class="kicker">${s.paused?'Пауза':'Осталось'}</div></div>
-    <div class="turnbox team-${s.isFinal?'final':teamOf(s.turn)}">
-      <div class="kicker">${s.paused?'Пауза':'Отвечает'}</div>
-      <h1>${who(s.turn)}</h1>
-      <div class="up-next">Дальше · ${esc(nameOf(s.nextTurn))}</div>
-    </div></section>`;
+
+function votingScene(s) {
+  const b=s.ballot, n=b.order.length;
+  const count=b.cast.length, done=count===n;
+  return `<div class="kicker">Тайное голосование</div>
+    <h1>${done?'Все голоса приняты':'Кто покинет игру?'}</h1>
+    <div class="ballots">${b.order.map(id=>{
+      const cast=b.cast.includes(id);
+      return `<div class="slip ${cast?'submitted':''}">${who(id)}<i>${icon(cast?'check':'time')}</i></div>`;
+    }).join('')}</div>
+    <div class="vote-progress"><div class="meter"><div style="width:${100*count/n}%"></div></div>
+      <b>${count} из ${n}</b></div>
+    <p class="note">${done?'Ведущий откроет голоса по очереди':'Выберите соперника на своём телефоне'}</p>`;
+}
+
+function revealScene(s) {
+  const b=s.ballot, {from,to}=b.revealed.at(-1);
+  return `<div class="kicker">Голос ${b.revealed.length} из ${b.order.length}</div>
+    <div class="versus">
+      <div>${who(from)}</div>
+      <span>${icon('arrow')}против</span>
+      <div class="target">${who(to)}</div>
+    </div>
+    <div class="tally">${b.order.map(id=>`<div class="${id===to?'hit':''}">${who(id)}<b>${voteCount(s,id)}</b></div>`).join('')}</div>`;
+}
+function resultsScene(s) {
+  const b=s.ballot, tie=s.phase==='tieBreak';
+  const caption=tie?'Решает <b>'+esc(nameOf(s.stronger))+'</b>':
+    b.tied.length?'Решающий голос <b>'+esc(nameOf(s.stronger))+' → '+esc(nameOf(b.choice))+'</b>':
+    'Больше всего голосов · <b>'+esc(nameOf(b.choice))+'</b>';
+  return `<h1>${tie?'Голоса разделились':'Итоги раунда'}</h1>
+    <table class="ranking">
+      <thead><tr><th>Игрок</th><th>Звено</th><th>Верно</th><th>Ошибки</th><th>В банк</th><th>Голоса против</th></tr></thead>
+      <tbody>${roundScores(s).map(p=>{
+        const chosen=tie?b.tied.includes(p.id):b.choice===p.id;
+        const rank=p.id===s.stronger?'<span class="green">Сильнейшее</span>':p.id===s.weaker?'<span class="red">Слабейшее</span>':'';
+        return `<tr><th><div class="person">${face(p)}</div></th><td>${rank}</td>
+          <td>${p.right}</td><td>${p.wrong}</td><td>${money(p.banked)}</td>
+          <td><b class="${chosen?'selected':''}">${voteCount(s,p.id)}</b></td></tr>`;
+      }).join('')}</tbody></table>
+    <p class="note">${caption}</p>`;
 }
 function lobby(s) {
   const qr=qrcode(0,'M');qr.addData(s.url);qr.make();
@@ -216,25 +264,22 @@ function render(s) {
     case 'lobby': h=lobby(s);break;
     case 'ready':
       h=`<div class="big clock"></div>`+
-        (s.isFinal?lineup(s.players.filter(p=>p.active)):teams(s))+
+        lineup(seats(s),s.turn)+
         `<p class="note">Начинает <b>${esc(nameOf(s.turn))}</b></p>`;
       break;
-    case 'round':
-      h=`${s.isFinal?'<h2 class="multiplier">Банк раунда ×3</h2>':''}
-        <div class="team-stage ${s.isFinal?'final':''}">
-        ${teamPanel(s,s.isFinal?'final':'blue',true)}${middle(s)}
-        ${s.isFinal?'':teamPanel(s,'red',true)}</div>`;
-      break;
+    case 'round': h=roundStage(s); break;
     case 'roundEnd':
-      h=s.isFinal?`<h1>Финальный раунд окончен</h1><div class="big prize">+${money(s.bank)}</div><p>Банк раунда утроен</p>`:
-        `<div class="kicker">Раунд окончен</div><h1>${s.winningTeam?teamName(s.winningTeam)+' победили!':'Ничья команд'}</h1>
-        ${teams(s)}<p class="note">В общий банк <b>+${money(s.bank)}</b> · ${eliminationNote(s)}</p>`;
+      h=`<h1>${s.isFinal?'Финальный раунд окончен':s.reason==='max'?'Банк заполнен!':'Раунд окончен'}</h1>
+        <div class="big prize">+${money(s.bank)}</div>
+        <p class="note">${s.isFinal?'Банк раунда утроен':'Впереди тайное голосование'}</p>`;
       break;
-    case 'eliminatePick':
-      h=`<h1>Кто покинет игру?</h1><p>${eliminationNote(s)}</p>
-        ${lineup(s.players.filter(p=>s.eligible.includes(p.id)))}`;
+    case 'voting': h=votingScene(s); break;
+    case 'reveal': h=revealScene(s); break;
+    case 'tieBreak': case 'results': h=resultsScene(s); break;
+    case 'out':
+      h=`<div class="kicker">${s.ballot.tied.length?'Решающий голос · '+esc(nameOf(s.stronger)):'По итогам голосования'}</div>
+        <div class="big exit">${esc(nameOf(s.out))}</div><h1>Вы — самое слабое звено.</h1><p>Прощайте!</p>`;
       break;
-    case 'out': h=`<div class="big exit">${esc(nameOf(s.out))}</div><h1>Вы — самое слабое звено.</h1><p>Прощайте!</p>`;break;
     case 'duelPick':case 'duel':
       h=`<h1>Финальная дуэль</h1>${duelBoard(s)}<p class="note">${s.duel.turn?'Отвечает':'Первого игрока выбирает'} <b>${esc(nameOf(s.duel.turn||s.stronger))}</b></p>`;
       break;

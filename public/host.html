@@ -4,7 +4,7 @@
 <title>Ведущий · Слабое звено</title><link rel="stylesheet" href="/common.css"></head>
 <body><main class="wrap host" id="app"></main>
 <script src="/common.js"></script><script>
-let lastVoiceN = null, allStats = false, previousPhase = '', expanded = false;
+let lastVoiceN = null, allStats = false, previousPhase = '', proxy = null;
 const markedQuips = new Set();
 const act = (type, extra = {}) => api({type,...extra});
 const btn = (label,type,cls='',extra={},off=false) =>
@@ -13,7 +13,7 @@ const next = (label,type,off=false) => `<div class="dock">${btn(label+icon('arro
 const card = x => `<section class="card">${x}</section>`;
 const label = text => `<div class="kicker">${text}</div>`;
 function statsTable(s,all) {
-  const rows = s.players.filter(p=>all || p.active).map(p=>({
+  const rows = (all?s.players:roundScores(s)).map(p=>({
     p, right:all?p.totalRight:p.right, wrong:all?p.totalWrong:p.wrong, bank:all?p.totalBanked:p.banked
   })).sort((a,b)=>b.right-a.right || a.wrong-b.wrong || b.bank-a.bank);
   const rating = !all && s.stronger && s.weaker;
@@ -21,11 +21,11 @@ function statsTable(s,all) {
     <thead><tr><th scope="col">Игрок</th><th scope="col">Верно</th><th scope="col">Ошибки</th><th scope="col">В банк</th></tr></thead>
     <tbody>${rows.map(({p,right,wrong,bank})=>{
       const flag = rating && p.id === s.stronger ? 'up' : rating && p.id === s.weaker ? 'down' : '';
-      return `<tr><th scope="row"><div class="identity ${!all && p.team?'team-'+p.team:''}">
-        ${face(p)}${flag?`<span class="rank ${flag}" aria-label="${flag==='up'?'Сильное звено':'Слабое звено'}">${icon(flag)}</span>`:''}
+      return `<tr><th scope="row"><div class="identity">
+        ${face(p)}${flag?`<span class="rank ${flag}" aria-label="${flag==='up'?'Сильнейшее звено':'Слабейшее звено'}">${icon(flag)}</span>`:''}
         </div></th><td class="${right?'green':''}">${right}</td><td class="${wrong?'red':''}">${wrong}</td><td>${money(bank)}</td></tr>`;
     }).join('')}</tbody></table>
-    ${rating?`<div class="legend"><span class="rank up">${icon('up')}</span>Сильное звено<span class="rank down">${icon('down')}</span>Слабое звено</div>`:''}`;
+    ${rating?`<div class="legend"><span class="rank up">${icon('up')}</span>Сильнейшее звено<span class="rank down">${icon('down')}</span>Слабейшее звено</div>`:''}`;
 }
 function stats(s) {
   const final = s.phase==='winner';
@@ -46,45 +46,62 @@ function quipList(lines) {
 }
 function roundResult(s) {
   if(s.isFinal) return card(`<h2>Финальный раунд окончен</h2>С учётом утроения в банк добавлено <strong>${money(s.bank)}</strong>`);
-  const win=s.winningTeam;
-  return `<section class="scoreboard hero">
-    <div class="scoreline">${['blue','red'].map(t=>`<div class="team-${t}">${teamLabel(t)}<strong>${money(s.teams[t].bank)}</strong></div>`).join('<span class="versus">:</span>')}</div>
-    <div class="verdict">${win?icon('cup')+teamName(win)+' победили':'Ничья команд'}</div>
-    <p>${eliminationNote(s)}</p>
-    <div class="gain">${s.reason==='max'?'Максимум! · ':''}В общий банк <b>+${money(s.bank)}</b></div></section>`;
+  return `<section class="hero message">
+    ${label(s.reason==='max'?'Максимум за раунд':'В общий банк')}
+    <h1>+${money(s.bank)}</h1>
+    <p>Статистика откроется после вскрытия голосов.</p></section>`;
+}
+function votingPanel(s) {
+  const b=s.ballot, tie=s.phase==='tieBreak', n=b.order.length;
+  const waiting=tie?[s.stronger]:b.order.filter(id=>!b.cast.includes(id));
+  const offline=waiting.filter(id=>s.offline?.includes(id));
+  if(!offline.includes(proxy))proxy=null;
+  if(proxy)return card(`Передайте пульт игроку <b class="person">${who(proxy)}</b>`)+
+    voteOptions(s,proxy)+'<button data-proxy="">Назад</button>';
+  const backup=offline.length?card(`<h3>Без телефона</h3>
+    <p class="dim">Передайте пульт игроку, чтобы он проголосовал сам.</p>
+    ${offline.map(id=>`<button data-proxy="${esc(id)}">${who(id)}${icon('arrow')}</button>`).join('')}`):'';
+  if(tie)return card(`<h2>Решает ${esc(nameOf(s.stronger))}</h2>
+    <p>Поровну голосов у игроков</p>${b.tied.map(id=>`<b class="person">${who(id)}</b>`).join('')}`)+backup+stats(s)+voteLog(s);
+  const count=b.revealed.length;
+  let html=count?voteLog(s):card(`<h2>Проголосовали ${b.cast.length} из ${n}</h2>
+    <div class="meter"><div style="width:${100*b.cast.length/n}%"></div></div>
+    ${waiting.length?'Ждём · '+waiting.map(id=>esc(nameOf(id))).join(', '):'Все голоса приняты'}`);
+  if(waiting.length)return html+backup;
+  if(count===n)return html+next('Показать статистику на ТВ','showResults');
+  return html+btn('Открыть голос '+(count+1)+' из '+n+icon('arrow'),'revealVote','primary',{index:count});
 }
 function question(s) {
   const duel = s.phase==='duel', id = duel?s.duel.turn:s.turn;
   const type = duel?'duelAnswer':'answer';
   return `<section class="card qa">
-    <div class="spread"><b class="person">${who(id)}</b>${s.isFinal?label(duel?'Дуэль':'Финал'):teamLabel(teamOf(id))}</div>
+    <div class="spread"><b class="person">${who(id)}</b>${label(duel?'Дуэль':s.isFinal?'Финал':'Вопрос')}</div>
     <h2>${esc(s.q.q)}</h2>
     ${s.q.audio?btn(icon('play')+'Воспроизвести на ТВ','playClip','primary',{seq:s.turnSeq},s.paused):''}
     <div class="answer">${icon('check')}<span>${esc(s.q.a)}</span></div>
     ${duel?'':`<small>Дальше по кругу · <b>${esc(nameOf(s.nextTurn))}</b></small>`}
     </section>
     <div class="controls">
-    ${duel?'':btn(icon('coin')+'БАНК · '+amount(s,s),'bank','bank',{},!s.chain||s.paused)}
+    ${duel?'':btn(icon('coin')+'БАНК · '+amount(s),'bank','bank',{},!s.chain||s.paused)}
     <div class="row">${btn(icon('check')+'Верно',type,'ok',{ok:true},s.paused)}${btn(icon('cross')+'Неверно',type,'no',{ok:false},s.paused)}</div>
     ${duel?'':`<div class="row">${btn(s.paused?icon('play')+'Продолжить':icon('pause')+'Пауза','pause')+btn(icon('undo')+'Отменить','undo','',{},!s.canUndo)}</div>`}
     </div>`;
 }
 function lobby(s) {
   const ready=s.players.length===s.roster.length;
-  const balanced=ready && s.teamSizes.blue===3 && s.teamSizes.red===3;
   const roster=s.players.length?card(s.players.map(p=>`<div class="spread"><b class="person">${face(p)}</b>${btn('Убрать','removePlayer','quiet',{id:p.id})}</div>`).join('')):'';
   return `<section class="hero welcome">${label('Подготовка')}<h1>Участники <span>${s.players.length} / ${s.roster.length}</span></h1>
     <div class="meter"><div style="width:${100*s.players.length/s.roster.length}%"></div></div>
-    <p>${ready?'Составы закрепляются на всю игру.':'Покажите игрокам QR-код на экране ТВ.'}</p>
+    <p>${ready?'Проверьте порядок хода. Все играют за общий банк.':'Покажите игрокам QR-код на экране ТВ.'}</p>
     <a href="/tv" target="_blank">${icon('tv')}Открыть экран ТВ${icon('arrow')}</a></section>`+
     showRules()+
-    (ready?teamBoard(s)+seating(s)+next('Начать игру','start',!balanced)+'<details><summary>Изменить список участников</summary>'+roster+'</details>':roster)+
+    (ready?seating(s)+next('Начать игру','start')+'<details><summary>Изменить список участников</summary>'+roster+'</details>':roster)+
     (ready?'':card('<h2>Добавить без телефона</h2><div class="roster">'+s.roster.filter(n=>!s.players.some(p=>p.name===n))
       .map(n=>btn(icon('plus')+esc(n),'addPlayer','',{name:n})).join('')+'</div>'))+
     `<a class="btn" href="/questions" target="_blank">${icon('edit')}Редактор вопросов · ${s.qCount}</a>`+
     (s.players.length?btn('Очистить список','wipe','quiet'):'');
 }
-let selectedPlayer=null, drag=null;
+let drag=null;
 function seating(s){
   return `<section class="card seating"><h2>Порядок хода</h2>
     <p class="dim">Расставьте игроков по кругу от первого места. Тяните за точки или нажимайте стрелки.</p>
@@ -92,7 +109,7 @@ function seating(s){
       const p=s.players.find(x=>x.id===id);
       const arrow=(direction,to)=>`<button data-seat-to="${to}" aria-label="${esc(p.name)} — ${to<i?'выше':'ниже'}"
         ${to<0||to>=s.seatOrder.length?'disabled':''}>${icon(direction)}</button>`;
-      return `<li data-seat="${i}" class="team-${p.team||'none'}">
+      return `<li data-seat="${i}">
         <span class="grip" aria-hidden="true"></span>
         <b class="position">${i+1}</b><b class="person">${face(p)}</b>
         ${arrow('up',i-1)}${arrow('down',i+1)}</li>`;
@@ -145,110 +162,6 @@ function bindSeats(s){
     };
   }
 }
-function teamBoard(s) {
-  const active=s.players.filter(p=>p.active);
-  const remaining=active.filter(p=>!p.team).length;
-  const uneven=Math.abs(s.teamSizes.blue-s.teamSizes.red)>1;
-  function zone(team){
-    const members=active.filter(p=>p.team===team);
-    const title=team?teamLabel(team):'Без команды';
-    const target=teamName(team)||'Вернуть в общий список';
-    return `<section class="zone ${team?'team-'+team:'pool'}" data-zone="${team||''}">
-      <button class="zone-title" data-place="${team||''}" aria-label="${target}">
-        ${title}<span>${members.length}</span></button>
-      <div class="members">${members.map(p=>`<button class="piece" data-piece="${p.id}"
-        aria-pressed="${selectedPlayer===p.id}">${face(p)}</button>`).join('')}</div>
-      ${members.length?'':team?`<span class="placeholder">${icon('plus')}</span>`:btn(icon('undo')+'Вернуть всех в список','clearTeams','restore-draft')}
-    </section>`;
-  }
-  return `<section class="card draft">
-    <div class="spread"><h2>Распределите команды</h2>${btn('Перемешать','autoTeams','shuffle')}</div>
-    <p>Перетащите игрока или нажмите на него, а затем на команду.</p>
-    ${zone(null)}
-    <div class="zones">${zone('blue')}${zone('red')}</div>
-    <small role="status" class="${!remaining&&uneven?'red':''}">${remaining?'Осталось распределить: '+remaining:uneven?'Нужно по три игрока в каждой команде.':'Команды готовы · 3 на 3'}</small>
-  </section>`;
-}
-function bindBoard(s) {
-  const board=$('.draft');
-  if(!board || !board.querySelectorAll)return;
-  const pieces=board.querySelectorAll('[data-piece]');
-  const zones=board.querySelectorAll('[data-zone]');
-  let ignoreClick=false;
-  function select(id){
-    selectedPlayer=id;
-    for(const piece of pieces)piece.setAttribute('aria-pressed',String(piece.dataset.piece===id));
-    board.classList.toggle('selecting',!!id);
-  }
-  function place(id,zone){
-    const team=zone.dataset.zone||null;
-    select(null);
-    const player=state.players.find(p=>p.id===id);
-    if(player && player.team!==team)act('assignTeam',{id,team});
-  }
-  select(selectedPlayer);
-  board.onclick=e=>{
-    if(ignoreClick||e.target.closest('[data-act]'))return;
-    const piece=e.target.closest('[data-piece]');
-    const zone=e.target.closest('[data-zone]');
-    if(piece){
-      // Клавиатура и экранный диктор. Касание уже обработано в pointerup.
-      if(e.detail===0)select(selectedPlayer===piece.dataset.piece?null:piece.dataset.piece);
-    }
-    else if(zone && selectedPlayer)place(selectedPlayer,zone);
-  };
-  board.onkeydown=e=>{if(e.key==='Escape')select(null);};
-  function under(x,y){
-    return document.elementFromPoint(x,y)?.closest('[data-zone]');
-  }
-  function move(e) {
-    if(!drag||drag.pointer!==e.pointerId)return;
-    const {piece,x,y}=drag;
-    if(!drag.ghost){
-      if(Math.hypot(e.clientX-x,e.clientY-y)<6)return;
-      select(piece.dataset.piece);
-      const ghost=piece.cloneNode(true);
-      ghost.className='piece floating';
-      ghost.removeAttribute('data-piece');
-      ghost.setAttribute('aria-hidden','true');
-      ghost.tabIndex=-1;
-      document.body.appendChild(ghost);
-      drag.ghost=ghost;
-      piece.classList.add('lifting');
-    }
-    drag.ghost.style.left=e.clientX+'px';
-    drag.ghost.style.top=e.clientY+'px';
-    const target=under(e.clientX,e.clientY);
-    for(const zone of zones)zone.classList.toggle('over',zone===target);
-  }
-  function finish(e){
-    if(!drag || drag.pointer!==e.pointerId)return;
-    const {piece,ghost}=drag;
-    drag=null;
-    if(!ghost && e.type==='pointerup'){
-      select(selectedPlayer===piece.dataset.piece?null:piece.dataset.piece);
-    }else if(ghost){
-      ghost.remove();
-      piece.classList.remove('lifting');
-      for(const zone of zones)zone.classList.remove('over');
-      ignoreClick=true;setTimeout(()=>{ignoreClick=false;},0);
-      const target=e.type==='pointerup'?under(e.clientX,e.clientY):null;
-      if(target)place(piece.dataset.piece,target);
-      else select(null);
-    }
-    if(state!==s)render(state);
-  }
-  for(const piece of pieces){
-    piece.onpointerdown=e=>{
-      if(!e.isPrimary || e.button!==0 || drag)return;
-      piece.setPointerCapture(e.pointerId);
-      drag={piece,pointer:e.pointerId,x:e.clientX,y:e.clientY};
-    };
-    piece.onpointermove=move;
-    piece.onpointerup=piece.onpointercancel=piece.onlostpointercapture=finish;
-    piece.oncontextmenu=e=>e.preventDefault();
-  }
-}
 const showRules = () => btn(icon('tv')+'Правила на ТВ','rules','',{page:0});
 function rulePanel(s) {
   const {page,count,title}=s.rules;
@@ -267,18 +180,15 @@ function prepare(s) {
     next('Запустить таймер','go')+showRules();
 }
 function render(s) {
-  const drafting=!s.rules && s.phase==='lobby' && s.players.length===s.roster.length;
-  if(drag && drafting)return;
-  if(!drafting){
-    drag?.ghost?.remove();
-    drag=null;selectedPlayer=null;
-  }
+  const arranging=!s.rules && s.phase==='lobby' && s.players.length===s.roster.length;
+  if(drag && arranging)return;
+  if(!arranging)drag=null;
   if(s.phase==='round' && lastVoiceN!==null && s.voiceN>lastVoiceN)toast('Банк по голосу · '+nameOf(s.turn),true);
   lastVoiceN=s.voiceN;
   const screen=s.rules?'rules'+s.rules.page:s.phase;
   const changed=previousPhase!==screen;
-  if(changed){allStats=false; expanded=false; markedQuips.clear(); previousPhase=screen;}
-  const title={ready:s.isFinal?'Финал · банк ×3':'Раунд '+s.round,roundEnd:'Итоги раунда '+s.round,eliminatePick:'Исключение',out:'Игрок выбывает',duelPick:'Финальная дуэль',duel:'Финальная дуэль',winner:'Итоги игры'};
+  if(changed){allStats=false; proxy=null; markedQuips.clear(); previousPhase=screen;}
+  const title={ready:s.isFinal?'Финал · банк ×3':'Раунд '+s.round,roundEnd:'Итоги раунда '+s.round,voting:'Тайное голосование',reveal:'Кто против кого',tieBreak:'Ничья',results:'Итоги голосования',out:'Игрок выбывает',duelPick:'Финальная дуэль',duel:'Финальная дуэль',winner:'Итоги игры'};
   let h=`<header class="top">${mark}<b>Пульт ведущего</b>${s.round?`<span class="pot">${icon('coin')}Общий банк <b>${money(s.total)}</b></span>`:''}</header>`;
   if(!s.rules && title[s.phase])h+=`<div class="heading"><h1>${title[s.phase]}</h1></div>`;
   if(s.rules)h+=rulePanel(s);
@@ -286,21 +196,25 @@ function render(s) {
     case 'lobby': h+=lobby(s); break;
     case 'ready': h+=prepare(s); break;
     case 'round':
-      h+=`<div class="live hero"><div><b>${s.paused?'Пауза':s.isFinal?'Финал · ×3':'Раунд '+s.round}</b>${s.isFinal?label('Банк '+money(s.bank)):''}</div><strong class="clock"></strong></div>`+
-        (s.isFinal?'':teamBanks(s))+question(s)+
-        `<details id="more" ${expanded?'open':''}><summary>Личная статистика</summary>${stats(s)}</details>`+btn('Завершить раунд досрочно','endRound','quiet');
+      h+=`<div class="live hero"><div><b>${s.paused?'Пауза':s.isFinal?'Финал · ×3':'Раунд '+s.round}</b>${label('Банк раунда · '+money(s.bank))}</div><strong class="clock"></strong></div>`+
+        question(s)+btn('Завершить раунд досрочно','endRound','quiet');
       break;
     case 'roundEnd':
-      h+=roundResult(s)+quipList(s.quips)+
-        (!s.isFinal&&!s.eliminationTeam?card(`<b>Выберите победителя после обсуждения</b><div class="row">${['blue','red'].map(team=>btn(teamLabel(team),'chooseWinner','',{team})).join('')}</div>`):'')+
-        stats(s)+(s.canUndo?btn(icon('undo')+'Отменить и вернуться в раунд','undo'):'')+
-        next(s.isFinal?'К финальной дуэли':'Обсудить исключение','openVoting',!s.isFinal&&!s.eliminationTeam);
+      h+=roundResult(s)+quipList(s.quips)+(s.isFinal?stats(s):'')+
+        (s.canUndo?btn(icon('undo')+'Отменить и вернуться в раунд','undo'):'')+
+        next(s.isFinal?'К финальной дуэли':'Открыть голосование','openVoting');
       break;
-    case 'eliminatePick':
-      h+=card(`<h2>Кто покинет игру?</h2><p>${eliminationNote(s)}</p>`)+stats(s)+
-        `<div class="picks">${s.eligible.map(id=>btn(who(id)+icon('cross'),'eliminate','danger',{id})).join('')}</div>`;
+    case 'voting': case 'reveal': case 'tieBreak':
+      h+=votingPanel(s);
       break;
-    case 'out': h+=card(`<h2>${esc(nameOf(s.out))}, вы — самое слабое звено. Прощайте!</h2>`)+next('Следующий раунд','nextRound');break;
+    case 'results': {
+      const {choice,tied}=s.ballot;
+      h+=card(`${label(tied.length?'Решающий голос · '+esc(nameOf(s.stronger)):'Больше всего голосов')}
+        <h2 class="person">${who(choice)}</h2>`)+next('Объявить выбывшего','eliminate')+stats(s)+voteLog(s);
+      break;
+    }
+    case 'out': h+=card(`<h2>${esc(nameOf(s.out))}, вы — самое слабое звено. Прощайте!</h2>`)+
+      next(seats(s).length===2?'К финалу':'Следующий раунд','nextRound')+stats(s);break;
     case 'duelPick': h+=card(`<h2>Кто отвечает первым?</h2>Выбирает ${esc(nameOf(s.stronger))}.`)+
       [s.duel.a,s.duel.b].map(id=>btn(who(id),'duelStart','',{id})).join('');break;
     case 'duel': h+=duelBoard(s)+question(s);break;
@@ -309,8 +223,11 @@ function render(s) {
   if(!s.rules && s.phase!=='lobby')h+=`<details class="reset"><summary>Сброс</summary>${btn('Новая игра с теми же игроками','restart','danger')}</details>`;
   $('#app').innerHTML=h;
   if(changed && typeof window.scrollTo==='function')window.scrollTo(0,0);
-  const more=$('#more');
-  if(more)more.ontoggle=()=>{if(more.isConnected)expanded=more.open;};
+  document.querySelectorAll('[data-proxy]').forEach(b=>b.onclick=()=>{
+    proxy=b.dataset.proxy||null;
+    render(s);
+  });
+  if(proxy)bindVotes(s,proxy);
   document.querySelectorAll('[data-quip]').forEach(b=>b.onclick=()=>{
     const i=Number(b.dataset.quip);
     if(markedQuips.has(i))markedQuips.delete(i);
@@ -324,16 +241,15 @@ function render(s) {
   });
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
     const type=b.dataset.act, extra=JSON.parse(b.dataset.x);
-    const prompt={restart:'Начать новую игру с теми же игроками?',wipe:'Очистить список игроков?',endRound:'Завершить раунд досрочно?',eliminate:'Исключить игрока '+nameOf(extra.id)+'?'};
+    const prompt={restart:'Начать новую игру с теми же игроками?',wipe:'Очистить список игроков?',endRound:'Завершить раунд досрочно?'};
     if(prompt[type]&&!confirm(prompt[type]))return;
-    if(type==='autoTeams'||type==='clearTeams')selectedPlayer=null;
     b.disabled=true;
     act(type,extra).then(r=>{
       if(!r || type==='playClip')b.disabled=false;
       if(r && type==='playClip')b.innerHTML=icon('play')+'Повторить на ТВ';
     });
   });
-  if(drafting){bindBoard(s);bindSeats(s);}
+  if(arranging)bindSeats(s);
 }
 connect('role=host',render);
 </script></body></html>

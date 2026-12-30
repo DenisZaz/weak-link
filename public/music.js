@@ -13,12 +13,12 @@ const roundMusic = (() => {
   const cues={
     round:{name:'Обычные раунды',start:1.1,end:184.4},
     final:{name:'Финал и дуэль',start:2,end:253.4,loopStart:9,loopEnd:245,level:.72},
-    voting:{name:'Обсуждение исключения',start:1.1,loopStart:3,loopEnd:25.7}
+    voting:{name:'Голосование и исключение',start:1.1,loopStart:3,loopEnd:25.7}
   };
   let available=[], loading=0;
   function phaseCue(s){
     if(!s)return null;
-    if(s.phase==='eliminatePick')return 'voting';
+    if(['voting','reveal','tieBreak','results'].includes(s.phase))return 'voting';
     if(s.phase==='duelPick'||s.phase==='duel')return 'final';
     if(s.phase==='round')return s.isFinal?'final':'round';
     return null;

@@ -55,24 +55,41 @@ const mark = `<svg class="mark" aria-hidden="true" viewBox="0 0 48 36" fill="non
   <path d="M22 8H16Q12 8 10 12L4 23Q1 29 8 29H20L31 8"/>
   <path d="M26 28H32Q36 28 38 24L44 13Q47 7 40 7H28L17 28" stroke="var(--link,#3985ff)"/></svg>`;
 const brand = `<div class="brand">${mark}<span>Слабое звено</span></div>`;
-const teamName = t => t === 'blue' ? 'Синие' : t === 'red' ? 'Красные' : '';
-function eliminationNote(s) {
-  if (!s.eliminationTeam) return 'Ведущий определит победителя';
-  const {blue, red} = s.teamSizes;
-  const team = teamName(s.eliminationTeam);
-  if (blue === red) return team + ' выбирают одного из своих как победители раунда';
-  return team + ' выбирают одного из своих — их больше (' + Math.max(blue,red) + ' против ' + Math.min(blue,red) + ')';
-}
-const teamLabel = t => `<span class="team team-${t}">${teamName(t)}</span>`;
-const teamOf = id => state.players.find(p => p.id === id)?.team;
 const face = p => `<span class="avatar" aria-hidden="true">${p.emoji}</span>${esc(p.name)}`;
 const who = id => face(state.players.find(p => p.id === id));
-const amount = (s,b) => money(b.chain ? s.CHAIN[b.chain-1] : 0);
-const teamBanks = s => `<div class="banks">` + ['blue','red'].map(t => {
-  const b = s.teams[t], turn = s.phase === 'round' && teamOf(s.turn) === t;
-  return `<section class="team-${t} ${turn?'active':''}">${teamLabel(t)}<strong>${money(b.bank)}</strong>
-    <small>Цепочка <b>${amount(s,b)}</b></small></section>`;
-}).join('') + '</div>';
+const amount = s => money(s.chain ? s.CHAIN[s.chain-1] : 0);
+const seats = s => s.seatOrder.map(id => s.players.find(p => p.id === id)).filter(p => p.active);
+const voteCount = (s,id) => s.ballot.revealed.filter(v => v.to === id).length;
+const roundScores = s => (s.ballot?.order || s.seatOrder)
+  .map(id => s.players.find(p => p.id === id)).filter(p => s.ballot || p.active)
+  .sort((a,b) => b.right-a.right || a.wrong-b.wrong || b.banked-a.banked);
+function voteOptions(s, voter) {
+  const tie = s.phase === 'tieBreak';
+  return `<section class="card choices">
+    <h2>${tie?'Ваш голос решающий':'Кто покинет игру?'}</h2>
+    <p class="dim">${tie?'Выберите одного из игроков с равным числом голосов.':'Выбор останется в тайне до вскрытия голосов на ТВ.'}</p>
+    <div class="roster">${(tie?s.ballot.tied:s.ballot.order).filter(id=>id!==voter).map(id=>
+      `<button data-vote="${esc(id)}">${who(id)}</button>`).join('')}</div>
+    <small>После подтверждения изменить выбор нельзя.</small>
+  </section>`;
+}
+function bindVotes(s, offlineId) {
+  const buttons = document.querySelectorAll('[data-vote]');
+  buttons.forEach(b => b.onclick = async () => {
+    const id = b.dataset.vote;
+    const tie = s.phase === 'tieBreak';
+    const prompt = tie ? 'Подтвердить исключение?' : 'Подтвердить голос против этого игрока?';
+    if (!confirm(nameOf(id) + '\n\n' + prompt)) return;
+    buttons.forEach(el => el.disabled = true);
+    const ok = await api({type:tie?'decide':'vote', round:s.round, id, offlineId});
+    if (!ok) buttons.forEach(el => el.disabled = false);
+  });
+}
+function voteLog(s) {
+  return `<section class="card log">${s.ballot.revealed.map(({from,to}) =>
+    `<div><b class="person">${who(from)}</b>${icon('arrow')}<b class="person">${who(to)}</b></div>`
+  ).join('')}</section>`;
+}
 
 function duelBoard(s) {
   const d = s.duel;

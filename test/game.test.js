@@ -10,9 +10,31 @@ function setup() {
   ROSTER.forEach((name, i) => g.addPlayer('p'+i, name, EMOJIS[i]));
   return {g,h,v,advance:ms=>{now+=ms;return g.tick()}};
 }
-const teamOf = (s,id) => s.players.find(p=>p.id===id).team;
-function cycleTo(h,v,team) {
-  while(teamOf(v(),v().turn)!==team) h.answer({ok:false});
+function vote(g,from,id,type='vote') {
+  g.vote(from,{id,type,round:g.view('tv').round});
+}
+function finishBallot(g,target) {
+  const {order}=g.view('tv').ballot;
+  for (const id of order) vote(g,id,id===target?order.find(p=>p!==target):target);
+  order.forEach((_,index)=>g.host.revealVote({index}));
+  g.host.showResults();
+  assert.equal(g.view('tv').ballot.choice,target);
+  g.host.eliminate();
+  assert.equal(g.view('tv').out,target);
+}
+function hidden(g) {
+  for(const s of [g.view('host'),g.view('tv'),g.view('player','p0')]){
+    assert.equal(s.stronger,null);
+    assert.equal(s.weaker,null);
+    for(const p of s.players) for(const key of ['right','wrong','banked','totalRight','totalWrong','totalBanked']) {
+      assert(!Object.hasOwn(p,key));
+    }
+    if(s.ballot) {
+      assert(!Object.hasOwn(s.ballot,'votes'));
+      assert.deepEqual(s.ballot.tied,[]);
+      assert.equal(s.ballot.choice,null);
+    }
+  }
 }
 test('fixed roster, unique names and avatars, six players required',()=>{
   let g = createGame(questions);
@@ -23,81 +45,131 @@ test('fixed roster, unique names and avatars, six players required',()=>{
   assert.throws(()=>g.host.start(),/шесть/);
   assert.equal(g.view('tv').players[0].name,'Маша');
 });
-test('separate chains, turns, bank with voice, undo and individual totals',()=>{
+test('one shared chain, voice, manual banking, undo and individual totals',()=>{
   const {h,v,g}=setup();
-  v().players.forEach((p,i)=>h.assignTeam({id:p.id,team:i%2?'red':'blue'}));
-  assert.deepEqual(v().teamSizes,{blue:3,red:3});
-  const selected=v().players.find(p=>p.team==='blue');
-  h.assignTeam({id:selected.id,team:'red'});
-  assert.throws(()=>h.start(),/поровну/);
-  h.assignTeam({id:selected.id,team:'blue'});
-  h.start();
-  h.go();
-  const t=teamOf(v(),v().turn), other=t==='blue'?'red':'blue', who=v().turn;
-  h.answer({ok:true});
-  assert.equal(v().teams[t].chain,1);
-  // opponent loses only its own chain
-  assert.equal(teamOf(v(),v().turn),other);
-  h.answer({ok:false});
-  assert.equal(v().teams[t].chain,1);
-  assert.equal(v().teams[other].chain,0);
-  assert.equal(teamOf(v(),v().turn),t);
-  const banker=v().turn, seq=v().turnSeq;
-  h.voiceBank({seq,phrase:'банк'});
-  assert.equal(v().teams[t].bank,1000);
-  assert.equal(v().teams[other].bank,0);
-  assert.equal(v().players.find(p=>p.id===banker).totalBanked,1000);
-  assert.equal(v().players.find(p=>p.id===who).totalRight,1);
-  h.undo();
-  assert.equal(v().teams[t].bank,0);
-  assert.equal(v().teams[t].chain,1);
-  h.bank(); h.endRound();
-  assert.equal(v().total,1000);
-  assert.equal(v().winningTeam,t);
-  assert.equal(g.view('tv').q,undefined);
-  assert.equal(g.view('player',who).players.find(p=>p.id===who).totalRight,1);
+  h.start();h.go();
+  h.answer({ok:true});h.answer({ok:true});
+  assert.equal(v().turn,'p2');assert.equal(v().chain,2);
+  h.answer({ok:false});assert.equal(v().chain,0);
+  h.undo();assert.equal(v().chain,2);
+  h.voiceBank({seq:v().turnSeq,phrase:'банк'});
+  assert.equal(v().bank,2000);assert.equal(v().chain,0);
+  h.undo();assert.equal(v().bank,0);assert.equal(v().chain,2);
+  h.bank();h.answer({ok:false});h.answer({ok:true});
+  hidden(g);
+  h.endRound();
+  assert.equal(v().bank,2000);assert.equal(v().total,2000);
+  assert.equal(v().chain,0);assert.equal(g.view('tv').q,undefined);
+  hidden(g);
   h.openVoting();
-  assert.throws(()=>h.eliminate({id:v().players.find(p=>p.team===other).id}),/не участвует/);
-  h.eliminate({id:banker}); h.nextRound();
-  assert.equal(v().players.find(p=>p.id===who).totalRight,1);
-  assert.equal(v().players.find(p=>p.id===who).right,0);
-  assert.equal(v().teamSizes[t],2);
-  assert.equal(v().teamSizes[other],3);
-  assert.equal(teamOf(v(),banker),t);
+  finishBallot(g,'p0');
+  assert.equal(v().players[0].totalRight,1);
+  assert.equal(v().players[2].totalBanked,2000);
+  assert.equal(v().players[2].wrong,1);
+  assert.equal(v().stronger,'p0');assert.equal(v().weaker,'p2');
+  h.nextRound();
+  assert.equal(v().turn,'p1');
+  assert.equal(v().ballot,null);assert.equal(v().bank,0);assert.equal(v().total,2000);
+  h.go();h.endRound();h.openVoting();
+  assert.throws(()=>vote(g,'p0','p1'));
+  assert.throws(()=>vote(g,'p1','p0'));
+  finishBallot(g,'p3');
+  assert.equal(v().players[1].totalRight,1);
+  assert.equal(v().players[1].right,0);
 });
-test('maximum of either team ends round and is undoable, both banks go to prize',()=>{
-  const {h,v}=setup(); h.autoTeams(); h.start();h.go();
-  const t=teamOf(v(),v().turn), other=t==='blue'?'red':'blue';
-  // bank the opponent's one correct answer
-  cycleTo(h,v,other);h.answer({ok:true});cycleTo(h,v,other);h.bank();
-  cycleTo(h,v,t);
-  for(let i=0;i<8;i++){cycleTo(h,v,t);h.answer({ok:true});}
-  assert.equal(v().phase,'roundEnd');
-  assert.equal(v().reason,'max');
-  assert.equal(v().teams[t].bank,MAX_BANK);
-  assert.equal(v().bank,MAX_BANK+1000);
-  assert.equal(v().total,MAX_BANK+1000);
+test('maximum caps credits, ends the round and can be undone until voting',()=>{
+  const {h,v,g}=setup();h.start();h.go();
+  h.answer({ok:true});h.bank();
+  for(let i=0;i<8;i++)h.answer({ok:true});
+  assert.equal(v().phase,'roundEnd');assert.equal(v().reason,'max');
+  assert.equal(v().bank,MAX_BANK);assert.equal(v().total,MAX_BANK);
   h.undo();assert.equal(v().phase,'round');assert.equal(v().total,0);
+  assert.equal(v().chain,7);assert.equal(v().bank,1000);
+  h.answer({ok:true});h.openVoting();
+  assert.throws(()=>h.undo());
+  finishBallot(g,'p4');
+  assert.equal(v().players.reduce((n,p)=>n+p.banked,0),MAX_BANK);
 });
-test('ties, 6→5→4→3→2, old final bank x3 and duel',()=>{
-  const {h,v,advance}=setup(); h.autoTeams(); h.start();
+test('private ballots, manual reveal in seat order, reconnect and automatic plurality',()=>{
+  const {h,v,g}=setup();
+  h.moveSeat({id:'p2',to:0});h.start();h.go();h.answer({ok:true});h.endRound();
+  assert.throws(()=>vote(g,'p0','p1'));
+  h.openVoting();hidden(g);
+  assert.throws(()=>vote(g,'p0','p0'));
+  assert.throws(()=>vote(g,'p0','unknown'));
+  assert.throws(()=>vote(g,'unknown','p1'));
+  assert.throws(()=>g.vote('p0',{type:'vote',id:'p1',round:0}));
+  vote(g,'p3','p2');
+  assert.throws(()=>vote(g,'p3','p1'));
+  assert.throws(()=>h.revealVote({index:0}));
+  g.load(JSON.parse(JSON.stringify(g.dump())));
+  assert.deepEqual(v().ballot.cast,['p3']);
+  assert.throws(()=>vote(g,'p3','p1'));
+  vote(g,'p0','p2'); vote(g,'p1','p2'); vote(g,'p2','p4');
+  vote(g,'p4','p5'); vote(g,'p5','p4');
+  hidden(g);
+  assert.deepEqual(v().ballot.revealed,[]);
+  assert.throws(()=>h.showResults());
+  assert.throws(()=>h.revealVote({index:2}));
+  assert.throws(()=>h.eliminate());
+  for(let index=0;index<6;index++){
+    h.revealVote({index});
+    assert.throws(()=>h.revealVote({index}));
+    if(index===0)g.load(JSON.parse(JSON.stringify(g.dump())));
+    const opened=g.view('tv').ballot.revealed;
+    assert.equal(opened.length,index+1);
+    assert.deepEqual(opened[0],{from:'p2',to:'p4'});
+    assert.deepEqual(opened,v().ballot.revealed);
+    hidden(g);
+  }
+  assert.throws(()=>h.revealVote({index:6}));
+  h.showResults();
+  assert.equal(v().phase,'results');
+  assert.equal(v().ballot.choice,'p2');
+  assert.equal(g.view('tv').stronger,'p2');
+  assert.equal(g.view('player','p1').players[2].right,1);
+  assert.throws(()=>vote(g,'p0','p1','decide'));
+  h.eliminate({id:'p1'});
+  assert.equal(v().out,'p2');
+  assert.throws(()=>h.eliminate());
+});
+test('only strongest breaks a tie, may not choose self or a non-candidate',()=>{
+  const {g,h,v}=setup();h.start();h.go();h.answer({ok:true});h.endRound();h.openVoting();
+  ['p1','p0','p1','p0','p1','p0'].forEach((id,i)=>vote(g,'p'+i,id));
+  v().ballot.order.forEach((_,index)=>h.revealVote({index}));
+  h.showResults();
+  assert.equal(v().phase,'tieBreak');assert.equal(v().stronger,'p0');
+  assert.deepEqual(v().ballot.tied,['p0','p1']);
+  assert.throws(()=>h.eliminate());
+  assert.throws(()=>vote(g,'p2','p1','decide'));
+  assert.throws(()=>vote(g,'p0','p0','decide'));
+  assert.throws(()=>vote(g,'p0','p2','decide'));
+  g.load(JSON.parse(JSON.stringify(g.dump())));
+  vote(g,'p0','p1','decide');
+  assert.throws(()=>vote(g,'p0','p1','decide'));
+  assert.equal(v().phase,'results');h.eliminate();
+  assert.equal(v().out,'p1');
+});
+test('all-way ties, 6→5→4→3→2, timer, final ×3 and duel',()=>{
+  const {h,v,g,advance}=setup();h.start();
   for(let n=6;n>2;n--){
-
-    h.go(); assert.equal(advance(200000),true);
-    assert.equal(v().winningTeam,null);
-    if(n%2===0) {
-      assert.throws(()=>h.openVoting(),/ничьей/);
-      h.chooseWinner({team:'red'});
-    }
+    h.go();assert.equal(advance(200000),true);
     h.openVoting();
-    assert.equal(v().eliminationTeam,n%2?'blue':'red');
-    assert(v().eligible.length);
-    h.eliminate({id:v().eligible[0]});h.nextRound();
+    const ids=v().ballot.order;
+    assert.equal(ids.length,n);
+    ids.forEach((id,i)=>vote(g,id,ids[(i+1)%n]));
+    ids.forEach((_,index)=>h.revealVote({index}));
+    h.showResults();
+    assert.deepEqual(v().ballot.tied,ids);
+    assert.equal(v().stronger,ids[0]);
+    vote(g,ids[0],ids.at(-1),'decide');
+    h.eliminate();h.nextRound();
   }
   assert.equal(v().isFinal,true);
   h.go();h.answer({ok:true});h.bank();h.endRound();
   assert.equal(v().bank,3000);assert.equal(v().total,3000);
-  h.openVoting();h.duelStart({id:v().duel.a});
+  h.openVoting();assert.equal(v().ballot,null);
+  h.duelStart({id:v().duel.a});
   while(v().phase==='duel') {
     const seq=v().turnSeq;
     h.voiceAnswer({seq,phrase:v().duel.turn===v().duel.a?'да':'нет'});
@@ -105,13 +177,27 @@ test('ties, 6→5→4→3→2, old final bank x3 and duel',()=>{
   }
   assert.equal(v().phase,'winner');assert.equal(v().winner,v().duel.a);
   h.restart();assert.equal(v().phase,'lobby');assert.equal(v().players.length,6);
-  assert(v().players.every(p=>p.active&&p.totalRight===0));
+  assert(v().players.every(p=>p.active));
+  assert.equal(v().total,0);
 });
-test('save and load team state',()=>{
-  const {h,v,g}=setup();h.autoTeams(); h.start();h.go();h.answer({ok:true});
-  const copy=createGame(questions,()=>100000);copy.load(g.dump());
-  assert.deepEqual(copy.view('host').teams,v().teams);
+test('load pauses the clock, older saves only keep roster, emoji and seating',()=>{
+  const {h,v,g}=setup();h.moveSeat({id:'p5',to:0});
+  h.start();h.go();h.answer({ok:true});
+  const copy=createGame(questions,()=>100000);copy.load(JSON.parse(JSON.stringify(g.dump())));
+  assert.equal(copy.view('host').chain,1);
   assert.equal(copy.view('host').paused,true);
+  const old=JSON.parse(JSON.stringify(g.dump()));
+  old.s.version=2;old.s.players[1].active=false;
+  old.s.teams={};old.s.players[1].team='blue';
+  copy.load(old);
+  const lobby=copy.view('host');
+  assert.equal(lobby.phase,'lobby');
+  assert.deepEqual(lobby.seatOrder,v().seatOrder);
+  assert(lobby.players.every(p=>p.active && !('team' in p)));
+  assert.equal(lobby.players[1].emoji,EMOJIS[1]);
+  assert(!('teams' in copy.dump().s));
+  copy.host.start();
+  assert.equal(copy.view('host').turn,'p5');
 });
 
 const bank = require('node:fs').readFileSync('questions.txt','utf8').trim().split(/\r?\n/)
@@ -122,7 +208,7 @@ const bank = require('node:fs').readFileSync('questions.txt','utf8').trim().spli
 function bankGame() {
   const g = createGame(bank, () => 1000);
   ROSTER.forEach((name, i) => g.addPlayer('p'+i, name, EMOJIS[i]));
-  g.host.autoTeams(); g.host.start();
+  g.host.start();
   return g;
 }
 test('starter bank: complete, unique, nine balanced topics', () => {
@@ -152,10 +238,9 @@ test('one mixed deck across rounds, the final and duel, even after reloading', (
       record();
     }
     h.endRound();
-    if(!v().isFinal && !v().eliminationTeam)h.chooseWinner({team:'blue'});
     h.openVoting();
     if(i<4){
-      h.eliminate({id:v().eligible[0]});
+      finishBallot(g,v().ballot.order[0]);
       h.nextRound();
       g.load(JSON.parse(JSON.stringify(g.dump())));
     }
@@ -185,7 +270,6 @@ test('old topic saves continue with unseen questions from any category',()=>{
 });
 test('rules on host and TV preserve lobby and ready state, never run over a timer',()=>{
   const {g,h,v}=setup();
-  h.autoTeams();
   for(const phase of ['lobby','ready']){
     const before=v();
     h.rules({page:0});
@@ -207,7 +291,7 @@ test('rules on host and TV preserve lobby and ready state, never run over a time
 });
 
 test('voice verdicts, pause, stale commands and undo',()=>{
-  const {h,v}=setup(); h.autoTeams(); h.start(); h.go();
+  const {h,v}=setup(); h.start(); h.go();
   const say=(phrase,seq=v().turnSeq)=>h.voiceAnswer({phrase,seq});
   for (const phrase of ['да или нет','невероятно','это правильно?','банк']) assert.throws(()=>say(phrase));
   h.pause(); assert.throws(()=>say('да')); h.pause();
@@ -221,73 +305,11 @@ test('voice verdicts, pause, stale commands and undo',()=>{
   }
 });
 
-test('manual draft requires all players, supports reassignment and persists',()=>{
-  const {h,v,g}=setup();
-  assert.equal(v().players.filter(p=>!p.team).length,6);
-  h.autoTeams(); h.clearTeams();
-  assert.deepEqual(v().teamSizes,{blue:0,red:0});
-  assert.throws(()=>h.assignTeam({id:'p0',team:'other'}));
-  for(let i=0;i<6;i++)h.assignTeam({id:'p'+i,team:i%2?'red':'blue'});
-  h.assignTeam({id:'p0',team:null});
-  assert.throws(()=>h.start(),/всех/);
-  g.load(JSON.parse(JSON.stringify(g.dump())));
-  assert.equal(v().players[0].team,null);
-  h.assignTeam({id:'p0',team:'red'});
-  assert.throws(()=>h.start(),/поровну/);
-  h.assignTeam({id:'p0',team:'blue'});
-  h.start();
-  assert.throws(()=>h.assignTeam({id:'p0',team:'red'}));
-  assert.throws(()=>h.clearTeams());
-  assert.throws(()=>h.autoTeams());
-  h.go();
-  assert.throws(()=>h.autoTeams());
-  assert.throws(()=>h.assignTeam({id:'p0',team:null}));
-});
-
-test('all 16 team win sequences leave one finalist per team, including after reload',()=>{
-  for(let mask=0;mask<16;mask++){
-    const {h,v,g}=setup();
-    h.autoTeams();
-    const original=v().players.map(p=>p.team);
-    h.start();
-    for(let i=0;i<4;i++){
-      const win=mask & (1<<i)?'blue':'red';
-      const {blue,red}=v().teamSizes;
-      const target=blue===red?win:blue>red?'blue':'red';
-      assert.deepEqual(v().players.map(p=>p.team),original);
-      assert.throws(()=>h.autoTeams());
-      assert.throws(()=>h.clearTeams());
-      assert.throws(()=>h.assignTeam({id:v().turn,team:null}));
-      h.go();
-      cycleTo(h,v,win);h.answer({ok:true});cycleTo(h,v,win);h.bank();
-      h.endRound();
-      assert.equal(v().winningTeam,win);
-      assert.equal(v().eliminationTeam,target);
-      h.openVoting();
-      g.load(JSON.parse(JSON.stringify(g.dump())));
-      const players=v().players.filter(p=>p.active);
-      assert.deepEqual(v().eligible,players.filter(p=>p.team===target).map(p=>p.id));
-      assert.throws(()=>h.eliminate({id:players.find(p=>p.team!==target).id}));
-      h.eliminate({id:v().eligible[0]});
-      assert.deepEqual(v().eligible,[]);
-      h.nextRound();
-    }
-    assert(v().isFinal);
-    assert.deepEqual(v().teamSizes,{blue:1,red:1});
-    assert.equal(v().eliminationTeam,null);
-    assert.deepEqual(v().players.map(p=>p.team),original);
-    h.restart();
-    assert(v().players.every(p=>!p.team));
-  }
-});
-
-test('seat order is independent of teams, wraps, persists and skips eliminated seats',()=>{
+test('seat order wraps, persists and skips eliminated seats',()=>{
   const {h,v,g}=setup();
   const ids=['p3','p1','p0','p2','p4','p5'];
-  for(let i=0;i<6;i++)h.assignTeam({id:'p'+i,team:i%2?'red':'blue'});
   ids.forEach((id,to)=>h.moveSeat({id,to}));
   assert.deepEqual(v().seatOrder,ids);
-  assert.deepEqual(ids.map(id=>teamOf(v(),id)),['red','red','blue','blue','blue','red']);
   assert.throws(()=>h.moveSeat({id:'p3',to:6}));
   assert.throws(()=>h.moveSeat({id:'unknown',to:0}));
   g.load(JSON.parse(JSON.stringify(g.dump())));
@@ -300,14 +322,12 @@ test('seat order is independent of teams, wraps, persists and skips eliminated s
     h.answer({ok:i===1});
   }
   assert.equal(v().turn,ids[0]);
-  h.endRound();h.chooseWinner({team:'blue'});h.openVoting();
-  h.eliminate({id:ids[2]});h.nextRound();
+  h.endRound();h.openVoting();finishBallot(g,ids[2]);h.nextRound();
   assert.equal(v().turn,ids[1]);
   h.go();h.voiceAnswer({seq:v().turnSeq,phrase:'да'});
   assert.equal(v().turn,ids[3]);
   h.undo();assert.equal(v().turn,ids[1]);
   h.restart();assert.deepEqual(v().seatOrder,ids);
-  h.autoTeams();assert.deepEqual(v().seatOrder,ids);
   h.removePlayer({id:'p1'});g.addPlayer('new',ROSTER[1],EMOJIS[1]);
   assert.deepEqual(v().seatOrder,['p3','p0','p2','p4','p5','new']);
   const old=JSON.parse(JSON.stringify(g.dump()));

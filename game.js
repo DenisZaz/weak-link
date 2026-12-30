@@ -8,35 +8,34 @@ const MIN_SEC = 90;
 const DUEL_PAIRS = 5;
 const VOICE_WINDOW_MS = 8000;  // оставлено для совместимости экспорта; в voiceBank больше не используется
 const ROSTER = ['Маша', 'Яна', 'Лиза', 'Данил', 'Степа', 'Андрей'];
-const TEAMS = ['blue', 'red'];
 const EMOJIS = ['🦊', '🐼', '🐸', '🦁', '🐯', '🐵', '🐧', '🦄', '🐙', '🦖', '🐶', '🐱', '🐰', '🐨',
   '🦉', '🐝', '🐢', '🐳', '🦔', '🐷', '🐻', '🦈', '🎅', '🤖', '👽', '🐺', '🦆', '🐮'];
 
 const timeLabel = seconds => Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2, '0');
 const RULES = [
-  { title: 'Как играем', rows: [
-    ['Две команды', 'В каждой по три игрока. За четыре раунда вы соберёте общий приз. Заберёт его только один.'],
-    ['По кругу', 'Начинает игрок на месте № 1. Дальше отвечаете по кругу, в порядке рассадки.'],
-    ['Подсказки', 'Своим можно подсказывать. Окончательный ответ даёт тот, чей сейчас ход.']
+  { title: 'Шесть игроков, один приз', rows: [
+    ['Общий банк', 'Вы вместе копите приз. После каждого из четырёх раундов один игрок выбывает.'],
+    ['По кругу', 'Начинает игрок на первом месте. Отвечайте по очереди, без подсказок.'],
+    ['Следующий раунд', 'Начинает лучший из оставшихся. Выше тот, у кого больше верных ответов, меньше ошибок, больше вклад в банк.']
   ] },
   { title: 'Когда сказать «Банк»?', rows: [
-    ['Верно', 'У каждой команды своя цепочка. Каждый верный ответ поднимает сумму на одну ступень.'],
-    ['«Банк!»', 'Услышали своё имя? Скажите «Банк» до начала вопроса. Сумма сохранится, цепочка начнётся заново.'],
-    ['Ошибка', 'Сгорает вся цепочка вашей команды. Деньги, которые уже в банке, остаются.']
+    ['Верный ответ', 'Общая цепочка растёт на одну ступень. Чем длиннее серия, тем больше можно забрать.'],
+    ['«Банк!»', 'Скажите это после своего имени, до вопроса. Сумма уйдёт в банк, цепочка начнётся заново.'],
+    ['Ошибка', 'Вся цепочка сгорает. Деньги, которые вы уже положили в банк, остаются.']
   ] },
-  { title: 'Как выиграть раунд', rows: [
-    ['Время', `Первый раунд длится ${timeLabel(FIRST_ROUND_SEC)}. Каждый следующий командный раунд короче на ${STEP_SEC} секунд.`],
-    [MAX_BANK.toLocaleString('ru-RU'), `Столько нужно собрать в банке для досрочной победы. ${CHAIN.length} верных ответов подряд дают эту сумму сразу.`],
-    ['По сигналу', 'Побеждает тот, у кого в банке больше. Оба банка идут в общий приз. Всё, что осталось в цепочках, сгорает.']
+  { title: 'Сколько успеете собрать?', rows: [
+    ['Таймер', `На первый раунд у вас ${timeLabel(FIRST_ROUND_SEC)}. Каждый следующий до финала короче на ${STEP_SEC} секунд.`],
+    [MAX_BANK.toLocaleString('ru-RU'), `Это максимум за раунд. При ${CHAIN.length} верных ответах подряд банк заполнится автоматически.`],
+    ['Конец раунда', 'Время вышло или банк полон? Банк раунда идёт в приз. Остаток цепочки сгорает.']
   ] },
-  { title: 'Кто выбывает?', rows: [
-    ['3 на 3 или 2 на 2', 'Победители выбирают, кто из них уйдёт. При равных банках победителя определяет ведущий.'],
-    ['3 на 2 или 2 на 1', 'Выбирает команда, в которой больше игроков. Один из них выбывает независимо от счёта.'],
-    ['Новый раунд', 'Решение обсуждаете вслух. Следующий раунд начинает сильнейший из тех, кто остался.']
+  { title: 'Кто покинет игру?', rows: [
+    ['Тайный выбор', 'Выберите соперника на телефоне. Голосовать за себя и менять выбор после подтверждения нельзя.'],
+    ['Вскрытие', 'Ведущий по очереди покажет на ТВ, кто за кого голосовал. Затем откроется статистика.'],
+    ['Исключение', 'Выбывает игрок с наибольшим числом голосов против него. При ничьей решает сильнейший в раунде.']
   ] },
   { title: 'Финал и дуэль', rows: [
-    ['Банк ×3', `По одному игроку от каждой команды. За ${timeLabel(MIN_SEC)} вы строите общую цепочку. Банк раунда утроим и добавим к призу.`],
-    ['Дуэль', `Сильнейший в финале выбирает, кто начнёт. Отвечаете по очереди, до ${DUEL_PAIRS} вопросов каждому.`],
+    ['Банк ×3', `Двое финалистов за ${timeLabel(MIN_SEC)} пополняют банк. Утроим сумму этого раунда и добавим к призу.`],
+    ['Дуэль', `Сильнейший в финале выбирает, кто начнёт. Отвечайте по очереди, до ${DUEL_PAIRS} вопросов каждому.`],
     ['Весь приз', 'Выигрывает тот, у кого больше верных ответов. При ничьей играем по паре вопросов до первой разницы.']
   ] }
 ];
@@ -53,9 +52,9 @@ const QUIPS = [
   [
     'Чьи медные трубы сфальшивили на простенькой гамме?',
     'Чей мозг напоминает пыльные антресоли?',
-    'Кто лишний груз для команды?',
+    'Кто принял общий банк за благотворительный фонд?',
     'Чей мяч прилетел в свои же ворота?',
-    'Кому команда в ответ покажет красную карточку?'
+    'Кому вы покажете красную карточку?'
   ],
   [
     'Кто забыл свой багаж знаний на антресолях?',
@@ -77,10 +76,10 @@ function createGame(initial, now = () => Date.now()) {
   let history = [];            // для кнопки «Отменить»
 
   function blank(players) {
-    return { version: 2, seen: [], rulePage: null,
+    return { version: 3, seen: [], rulePage: null,
       phase: 'lobby', players, round: 0, total: 0, chain: 0, bank: 0, turn: null,
       seatOrder: players.map(p=>p.id),
-      teams: { blue: { bank: 0, chain: 0 }, red: { bank: 0, chain: 0 } }, winningTeam: null,
+      ballot: null,
       q: null, endsAt: 0, left: 0, paused: false, stronger: null, weaker: null,
       isFinal: false, duel: null, winner: null, last: null, via: null, out: null,
       reason: null, leftover: 0, turnSeq: 0, turnAt: 0, voiceSeq: -1, voiceN: 0, voicePhrase: '' };
@@ -92,15 +91,8 @@ function createGame(initial, now = () => Date.now()) {
     history = [];
   }
   function fresh(id, name, emoji) {
-    return { id, name, emoji, active: true, team: null, right: 0, wrong: 0, banked: 0,
+    return { id, name, emoji, active: true, right: 0, wrong: 0, banked: 0,
       totalRight: 0, totalWrong: 0, totalBanked: 0 };
-  }
-  function shuffle(a) {
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
   }
   function nextQuestion() {
     const used = new Set(s.seen);
@@ -116,18 +108,6 @@ function createGame(initial, now = () => Date.now()) {
     s.seen.push(q);
   }
   const active = () => s.players.filter(p => p.active);
-  function teamSizes() {
-    const sizes = { blue: 0, red: 0 };
-    for (const p of active()) if (p.team) sizes[p.team]++;
-    return sizes;
-  }
-
-  // При равном составе исключает победитель раунда, иначе — большая команда.
-  function eliminationTeam(sizes = teamSizes()) {
-    if (s.isFinal || !['roundEnd', 'eliminatePick'].includes(s.phase)) return null;
-    if (sizes.blue === sizes.red) return s.winningTeam;
-    return sizes.blue > sizes.red ? 'blue' : 'red';
-  }
   const byId = id => s.players.find(p => p.id === id);
   const need = (cond, msg) => { if (!cond) throw new Error(msg); };
   const freeEmojis = () => EMOJIS.filter(e => !s.players.some(p => p.emoji === e));
@@ -147,8 +127,8 @@ function createGame(initial, now = () => Date.now()) {
   }
 
   function ranking() {
-    // от сильного к слабому: верные ответы, затем меньше ошибок, затем банк
-    return active().slice().sort((a, b) =>
+    // При полном равенстве сохраняем порядок рассадки.
+    return s.seatOrder.map(byId).filter(p => p.active).sort((a, b) =>
       b.right - a.right || a.wrong - b.wrong || b.banked - a.banked);
   }
 
@@ -158,8 +138,8 @@ function createGame(initial, now = () => Date.now()) {
   function prepareRound() {
     s.round++;
     s.isFinal = active().length === 2;
-    s.chain = 0; s.bank = 0; s.teams = { blue: { bank: 0, chain: 0 }, red: { bank: 0, chain: 0 } };
-    s.winningTeam = null; s.stronger = null; s.weaker = null; s.q = null; s.last = null; s.via = null; s.out = null;
+    s.chain = 0; s.bank = 0; s.ballot = null;
+    s.stronger = null; s.weaker = null; s.q = null; s.last = null; s.via = null; s.out = null;
     s.reason = null; s.leftover = 0; history = [];
     s.left = duration();
     s.paused = false;
@@ -176,15 +156,7 @@ function createGame(initial, now = () => Date.now()) {
   function endRound(reason) {
     s.leftover = s.phase === 'round' ? (s.paused ? s.left : Math.max(0, (s.endsAt - now()) / 1000)) : 0;
     if (s.isFinal) s.bank *= 3;
-    else {
-      const [a, b] = TEAMS;
-      s.bank = s.teams[a].bank + s.teams[b].bank;
-      s.winningTeam = s.teams[a].bank === s.teams[b].bank ? null
-        : s.teams[a].bank > s.teams[b].bank ? a : b;
-      // При 3:0 даже с нулевым банком исключение обсуждает оставшаяся команда.
-      const remainingTeams = new Set(active().map(p=>p.team));
-      if (remainingTeams.size === 1) s.winningTeam = active()[0].team;
-    }
+    s.chain = 0;
     s.total += s.bank;
     s.phase = 'roundEnd'; s.reason = reason || 'time';
     s.paused = false; s.q = null; s.left = 0;
@@ -193,22 +165,47 @@ function createGame(initial, now = () => Date.now()) {
     if (s.reason !== 'max') history = [];   // после максимума ещё можно отменить последнее действие
   }
 
-  function account(p = byId(s.turn)) {
-    return s.isFinal ? s : s.teams[p.team];
-  }
-
   function addToBank(p, sum) {
-    const t = account(p);
-    const add = Math.min(sum, MAX_BANK - t.bank);
-    t.bank += add; p.banked += add; p.totalBanked += add;
-    if (t.bank >= MAX_BANK) endRound('max');
+    const add = Math.min(sum, MAX_BANK - s.bank);
+    s.bank += add; p.banked += add; p.totalBanked += add;
+    if (s.bank >= MAX_BANK) endRound('max');
   }
 
   function doBank(via) {
-    const t = account();
-    const sum = CHAIN[t.chain - 1];
-    t.chain = 0; s.last = 'bank'; s.via = via;
+    const sum = CHAIN[s.chain - 1];
+    s.chain = 0; s.last = 'bank'; s.via = via;
     addToBank(byId(s.turn), sum);
+  }
+
+  // Участник определяется сервером. В обычном голосовании и при ничьей
+  // принимаем только решения текущего раунда, каждое ровно один раз.
+  function vote(pid, { round, id, type }) {
+    need(round === s.round, 'Раунд уже сменился');
+    need(byId(pid)?.active, 'Голосуют только участники раунда');
+    need(id !== pid && byId(id)?.active, 'Выберите одного из оставшихся соперников');
+    const b = s.ballot;
+    if (type === 'decide') {
+      need(s.phase === 'tieBreak' && pid === s.stronger, 'Решает сильнейший игрок раунда');
+      need(b.tied.includes(id), 'Выберите одного из игроков с равным числом голосов');
+      b.choice = id;
+      s.phase = 'results';
+      return;
+    }
+    need(type === 'vote' && s.phase === 'voting', 'Голосование закрыто');
+    need(!Object.hasOwn(b.votes, pid), 'Ваш голос уже принят');
+    b.votes[pid] = id;
+  }
+
+  function publicBallot() {
+    const b = s.ballot;
+    if (!b) return null;
+    // Порядок отправки и закрытые бюллетени не попадают даже на пульт.
+    return {
+      order: b.order,
+      cast: b.order.filter(id => Object.hasOwn(b.votes, id)),
+      revealed: b.order.slice(0, b.shown).map(from => ({from, to:b.votes[from]})),
+      tied: b.tied, choice: b.choice
+    };
   }
 
   function nextSeat() {
@@ -227,8 +224,8 @@ function createGame(initial, now = () => Date.now()) {
     return false;
   }
 
-  function requireDraft() {
-    need(s.phase === 'lobby', 'После начала игры составы команд зафиксированы');
+  function requireLobby() {
+    need(s.phase === 'lobby', 'Игра уже началась');
     need(s.players.length === ROSTER.length, 'Нужны все шесть участников');
   }
 
@@ -240,33 +237,16 @@ function createGame(initial, now = () => Date.now()) {
       s.seatOrder = s.seatOrder.filter(id=>id!==a.id);
     },
     moveSeat(a) {
-      requireDraft();
+      requireLobby();
       const from=s.seatOrder.indexOf(a.id);
       need(from>=0 && Number.isInteger(a.to) && a.to>=0 && a.to<s.seatOrder.length, 'Неверное место');
       s.seatOrder.splice(from,1);
       s.seatOrder.splice(a.to,0,a.id);
     },
     start() {
-      requireDraft();
+      requireLobby();
       need(s.rulePage === null, 'Сначала закройте правила');
-      need(active().every(p => TEAMS.includes(p.team)), 'Распределите всех игроков');
-      need(TEAMS.every(t=>active().filter(p=>p.team===t).length===ROSTER.length/2),
-        'Распределите игроков поровну — по три в каждую команду');
       s.round = 0; prepareRound();
-    },
-    assignTeam(a) {
-      requireDraft();
-      const p = byId(a.id);
-      need(p && p.active && (a.team === null || TEAMS.includes(a.team)), 'Неверная команда');
-      p.team = a.team;
-    },
-    autoTeams() {
-      requireDraft();
-      shuffle(active()).forEach((p,i) => { p.team = TEAMS[i % 2]; });
-    },
-    clearTeams() {
-      requireDraft();
-      active().forEach(p=>{p.team=null;});
     },
     rules({page}) {
       need(s.phase === 'lobby' || s.phase === 'ready', 'Правила доступны до запуска таймера');
@@ -286,7 +266,7 @@ function createGame(initial, now = () => Date.now()) {
     },
     bank() {
       need(s.phase === 'round' && !s.paused, 'Нет активного раунда');
-      need(account().chain > 0, 'В цепочке этой команды пока пусто');
+      need(s.chain > 0, 'Цепочка пока пуста');
       snapshot(); doBank('button');
     },
     // «банк», сказанный вслух: принимается, пока ведущий не начал читать вопрос.
@@ -295,7 +275,7 @@ function createGame(initial, now = () => Date.now()) {
       need(s.phase === 'round' && !s.paused, 'Нет активного раунда');
       need(a.seq === s.turnSeq, 'Ход уже сменился');
       need(s.voiceSeq !== s.turnSeq, 'На этом ходу уже банковали');
-      need(account().chain > 0, 'В цепочке этой команды пока пусто');
+      need(s.chain > 0, 'Цепочка пока пуста');
       snapshot(); s.voiceSeq = s.turnSeq; s.voiceN++; s.voicePhrase = String(a.phrase || '').slice(0, 80); doBank('voice');
     },
     voiceAnswer(a) {
@@ -308,13 +288,13 @@ function createGame(initial, now = () => Date.now()) {
     answer(a) {
       need(s.phase === 'round' && !s.paused, 'Нет активного раунда');
       snapshot();
-      const p = byId(s.turn), t = account(p);
+      const p = byId(s.turn);
       if (a.ok) {
-        p.right++; p.totalRight++; t.chain++; s.last = 'right'; s.via = null;
-        if (t.chain === CHAIN.length) {     // дошли до вершины цепочки: банк сам, раунд окончен
-          t.chain = 0; addToBank(p, CHAIN[CHAIN.length - 1]); return;
+        p.right++; p.totalRight++; s.chain++; s.last = 'right'; s.via = null;
+        if (s.chain === CHAIN.length) {     // дошли до вершины цепочки: банк сам, раунд окончен
+          s.chain = 0; addToBank(p, CHAIN[CHAIN.length - 1]); return;
         }
-      } else { p.wrong++; p.totalWrong++; t.chain = 0; s.last = 'wrong'; s.via = null; }
+      } else { p.wrong++; p.totalWrong++; s.chain = 0; s.last = 'wrong'; s.via = null; }
       passTurn(); nextQuestion();
     },
     undo() {
@@ -332,26 +312,47 @@ function createGame(initial, now = () => Date.now()) {
       Object.assign(s, keep);
     },
     endRound() { need(s.phase === 'round', 'Нет активного раунда'); endRound('manual'); },
-    chooseWinner(a) {
-      need(s.phase === 'roundEnd' && !s.isFinal && !s.winningTeam, 'Нет ничьей команд');
-      need(TEAMS.includes(a.team) && active().some(p=>p.team===a.team), 'Неверная команда');
-      s.winningTeam = a.team;
-    },
     openVoting() {
       need(s.phase === 'roundEnd', 'Сначала доиграйте раунд');
-      need(s.isFinal || eliminationTeam(), 'При ничьей сначала определите победившую команду');
       history = [];
       if (s.isFinal) {
         const [a, b] = active();
         s.duel = { a: a.id, b: b.id, marks: { [a.id]: [], [b.id]: [] }, turn: null };
         s.phase = 'duelPick';
-      } else s.phase = 'eliminatePick';
+        return;
+      }
+      const order = s.seatOrder.filter(id => byId(id).active);
+      s.ballot = { order, votes: {}, shown: 0, tied: [], choice: null };
+      s.phase = 'voting';
     },
-    eliminate(a) {
-      need(s.phase === 'eliminatePick', 'Сначала обсудите решение команды');
-      const p = byId(a.id);
-      need(p && p.active && p.team === eliminationTeam(), 'Этот игрок не участвует в исключении');
-      p.active = false; s.out = a.id; s.phase = 'out';
+    revealVote({index}) {
+      need(['voting','reveal'].includes(s.phase), 'Голосование не идёт');
+      const b = s.ballot;
+      need(b.order.every(id => Object.hasOwn(b.votes, id)), 'Ещё не все проголосовали');
+      need(index === b.shown && index < b.order.length, 'Голос уже открыт');
+      b.shown++;
+      s.phase = 'reveal';
+    },
+    showResults() {
+      const b = s.ballot;
+      need(s.phase === 'reveal' && b.shown === b.order.length, 'Сначала откройте все голоса');
+      const counts = new Map(b.order.map(id => [id, 0]));
+      for (const id of Object.values(b.votes)) counts.set(id, counts.get(id) + 1);
+      const max = Math.max(...counts.values());
+      const leaders = b.order.filter(id => counts.get(id) === max);
+      if (leaders.length === 1) {
+        b.choice = leaders[0];
+        s.phase = 'results';
+      } else {
+        b.tied = leaders;
+        s.phase = 'tieBreak';
+      }
+    },
+    eliminate() {
+      need(s.phase === 'results' && s.ballot.choice, 'Сначала определите, кто выбывает');
+      s.out = s.ballot.choice;
+      byId(s.out).active = false;
+      s.phase = 'out';
     },
     nextRound() { need(s.phase === 'out', 'Рано'); prepareRound(); },
     duelStart(a) {
@@ -382,11 +383,9 @@ function createGame(initial, now = () => Date.now()) {
     wipe() { reset(false); },
   };
 
-
-
   reset(false);
   return {
-    host, addPlayer, tick,
+    host, addPlayer, tick, vote,
     getQuestions: () => questions.map(q => ({ ...q })),
     // новый список вопросов подхватывается сразу, без перезапуска
     setQuestions(list) {
@@ -397,14 +396,11 @@ function createGame(initial, now = () => Date.now()) {
     },
     // role: 'tv' | 'host' | 'player'
     view(role, pid) {
-      const open = ['roundEnd', 'eliminatePick', 'out', 'duelPick', 'winner'].includes(s.phase);
-      const current = s.phase === 'round' ? account() : s;
-      const sizes = teamSizes();
-      const target = eliminationTeam(sizes);
+      const open = ['tieBreak', 'results', 'out', 'duelPick', 'duel', 'winner'].includes(s.phase)
+        || (s.phase === 'roundEnd' && s.isFinal);
       const out = {
-        phase: s.phase, round: s.round, total: s.total, bank: current.bank, chain: current.chain,
-        teams: s.teams, winningTeam: s.winningTeam, roster: ROSTER,
-        teamSizes: sizes, eliminationTeam: target,
+        phase: s.phase, round: s.round, total: s.total, bank: s.bank, chain: s.chain,
+        roster: ROSTER, ballot: publicBallot(),
         CHAIN, MAX: MAX_BANK, turn: s.turn, turnSeq: s.turnSeq, isFinal: s.isFinal,
         seatOrder: s.seatOrder.slice(),
         nextTurn: s.phase==='round' || s.phase==='ready' ? nextSeat() : null,
@@ -413,14 +409,11 @@ function createGame(initial, now = () => Date.now()) {
         emojis: EMOJIS, qCount: questions.length,
         leftMs: s.phase === 'round' && !s.paused ? Math.max(0, s.endsAt - now()) : s.left * 1000,
         players: s.players.map(p => ({ id: p.id, name: p.name, emoji: p.emoji, active: p.active,
-          team: p.team,
-          ...(role === 'host' || open || role === 'player' && p.id === pid ? {
+          ...(open ? {
             right: p.right, wrong: p.wrong, banked: p.banked,
             totalRight: p.totalRight, totalWrong: p.totalWrong, totalBanked: p.totalBanked } : {}) })),
         duel: s.duel, winner: s.winner, out: s.out,
-        eligible: target ? active().filter(p => p.team === target).map(p => p.id) : [],
-        stronger: open || role === 'host' ? s.stronger : null,
-        weaker: open || role === 'host' ? s.weaker : null,
+        stronger: open ? s.stronger : null, weaker: open ? s.weaker : null,
       };
       if (role !== 'player' && s.rulePage !== null) {
         out.rules = { page: s.rulePage, count: RULES.length, ...RULES[s.rulePage] };
@@ -435,27 +428,18 @@ function createGame(initial, now = () => Date.now()) {
     },
     dump: () => ({ s }),
     load(d) {
-      if (d.s.version !== 2) {
-        // Сохранение старой одиночной версии несовместимо с командными раундами.
+      history = [];
+      if (d.s.version !== 3) {
+        // У старой партии две независимые цепочки. Переносим только участников и рассадку.
         s = blank(d.s.players.filter(p => ROSTER.includes(p.name)).map(p => fresh(p.id, p.name, p.emoji)));
-        history = []; return;
+        s.seatOrder = d.s.seatOrder;
+      } else {
+        s = Object.assign(blank([]), d.s);
       }
-      s = Object.assign(blank([]), d.s); history = [];
-      // В сохранениях до появления рассадки ход шёл по порядку регистрации.
       if (!Array.isArray(s.seatOrder) || s.seatOrder.length!==s.players.length ||
           new Set(s.seatOrder).size!==s.players.length || !s.seatOrder.every(byId)) {
         s.seatOrder=s.players.map(p=>p.id);
       }
-      // Старые сохранения между раундами могли быть без составов.
-      // Сохраняем назначенные команды и заполняем только пропуски.
-      if (s.phase === 'ready' && !s.isFinal) {
-        for (const p of active().filter(p=>!p.team)) {
-          const blue=active().filter(x=>x.team==='blue').length;
-          const red=active().filter(x=>x.team==='red').length;
-          p.team=blue<=red?'blue':'red';
-        }
-      }
-      // В старых партиях сохранялись голоса и ограничение вопросов одной темой.
       for (const key of ['topic', 'options', 'played', 'votes', 'draw']) delete s[key];
       if (s.q) s.q = {q:s.q.q, a:s.q.a};
       s.players.forEach(p => { if (!p.emoji) p.emoji = freeEmojis()[0]; });
