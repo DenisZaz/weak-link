@@ -13,8 +13,8 @@ const EMOJIS = ['🦊', '🐼', '🐸', '🦁', '🐯', '🐵', '🐧', '🦄', 
 
 const timeLabel = seconds => Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2, '0');
 const RULES = [
-  { title: 'Семь игроков, один приз', rows: [
-    ['Общий банк', 'Вы вместе копите приз. После каждого из пяти раундов один игрок выбывает.'],
+  { title: 'Игра за общий приз', rows: [
+    ['Общий банк', 'Вы вместе копите приз. После каждого обычного раунда один игрок выбывает. Вдвоём вы сразу играете в финале.'],
     ['По кругу', 'Начинает игрок на первом месте. Отвечайте по очереди, без подсказок.'],
     ['Следующий раунд', 'Начинает лучший из оставшихся. Выше тот, у кого больше верных ответов, меньше ошибок, больше вклад в банк.']
   ] },
@@ -24,7 +24,7 @@ const RULES = [
     ['Ошибка', 'Вся цепочка сгорает. Деньги, которые вы уже положили в банк, остаются.']
   ] },
   { title: 'Сколько успеете собрать?', rows: [
-    ['Таймер', `На первый раунд у вас ${timeLabel(FIRST_ROUND_SEC)}. Каждый следующий до финала короче на ${STEP_SEC} секунд.`],
+    ['Таймер', `Первый обычный раунд длится ${timeLabel(FIRST_ROUND_SEC)}. Каждый следующий до финала короче на ${STEP_SEC} секунд.`],
     [MAX_BANK.toLocaleString('ru-RU'), `Это максимум за раунд. При ${CHAIN.length} верных ответах подряд банк заполнится автоматически.`],
     ['Конец раунда', 'Время вышло или банк полон? Банк раунда идёт в приз. Остаток цепочки сгорает.']
   ] },
@@ -229,9 +229,10 @@ function createGame(initial, now = () => Date.now()) {
     return false;
   }
 
+  const enoughPlayers = () => s.players.length >= 2;
   function requireLobby() {
     need(s.phase === 'lobby', 'Игра уже началась');
-    need(s.players.length === ROSTER.length, 'Нужны все семь участников');
+    need(enoughPlayers(), 'Для старта нужны хотя бы два игрока');
   }
 
   const host = {
@@ -406,6 +407,7 @@ function createGame(initial, now = () => Date.now()) {
       const out = {
         phase: s.phase, round: s.round, total: s.total, bank: s.bank, chain: s.chain,
         roster: ROSTER, ballot: publicBallot(),
+        canStart: s.phase === 'lobby' && enoughPlayers() && s.rulePage === null,
         CHAIN, MAX: MAX_BANK, turn: s.turn, turnSeq: s.turnSeq, isFinal: s.isFinal,
         seatOrder: s.seatOrder.slice(),
         nextTurn: s.phase==='round' || s.phase==='ready' ? nextSeat() : null,

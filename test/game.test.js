@@ -3,11 +3,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createGame, ROSTER, EMOJIS, MAX_BANK } = require('../game');
 const questions = Array.from({length: 50}, (_,i) => ({q:'Вопрос '+i,a:'Ответ '+i}));
-function setup() {
+function setup(count=ROSTER.length) {
   let now = 100000;
   const g = createGame(questions, () => now);
   const h = g.host, v = () => g.view('host');
-  ROSTER.forEach((name, i) => g.addPlayer('p'+i, name, EMOJIS[i]));
+  ROSTER.slice(0,count).forEach((name, i) => g.addPlayer('p'+i, name, EMOJIS[i]));
   return {g,h,v,advance:ms=>{now+=ms;return g.tick()}};
 }
 function vote(g,from,id,type='vote') {
@@ -45,10 +45,10 @@ test('only known names are accepted and aliases share one seat',()=>{
   g.addPlayer('p','  мАрИя  ',EMOJIS[0]);
   assert.throws(()=>g.addPlayer('q','Машенька',EMOJIS[1]),/имя/);
   assert.throws(()=>g.addPlayer('q','Яна',EMOJIS[0]),/смайлик/);
-  assert.throws(()=>g.host.start(),/семь/);
+  assert.throws(()=>g.host.start(),/два игрока/);
   assert.equal(g.view('tv').players[0].name,'Маша');
 });
-test('all seven players are required, including Valya',()=>{
+test('all seven names and their aliases remain available',()=>{
   const g = createGame(questions);
   const variants = [
     ['Яна','Яночка','Yana'], ['Маша','Маруся','Maria'], ['Лиза','Елизавета','Lisa'],
@@ -57,13 +57,30 @@ test('all seven players are required, including Valya',()=>{
   ];
   assert.equal(ROSTER.length,variants.length);
   for (const [i,[name,first,...others]] of variants.entries()) {
-    assert.throws(()=>g.host.start(),/семь/);
     g.host.addPlayer({id:'p'+i, name:first, emoji:EMOJIS[i]});
     assert.equal(g.view('tv').players[i].name,name);
     for (const alias of [name,...others]) assert.throws(()=>g.addPlayer('x',alias),/имя уже есть/);
   }
   g.host.start();
   assert.equal(g.view('tv').phase,'ready');
+});
+test('lobby allows any two players, keeps registration open until start and closes it afterwards',()=>{
+  const {h,g,v}=setup(0);
+  assert.equal(v().canStart,false);
+  assert.throws(()=>h.start(),/два игрока/);
+  g.addPlayer('a','Лиза');
+  g.addPlayer('b','Андрей');
+  assert.equal(v().canStart,true);
+  h.removePlayer({id:'a'});
+  assert.equal(v().canStart,false);
+  assert.throws(()=>h.start(),/два игрока/);
+  h.addPlayer({id:'c',name:'Стёпа'});
+  h.moveSeat({id:'c',to:0});
+  h.start();
+  assert.equal(v().canStart,false);
+  assert.equal(v().turn,'c');
+  assert.equal(v().isFinal,true);
+  assert.throws(()=>g.addPlayer('d','Яна'),/уже идёт/);
 });
 test('one shared chain, voice, manual banking, undo and individual totals',()=>{
   const {h,v,g}=setup();
@@ -170,10 +187,10 @@ test('only strongest breaks a tie, may not choose self or a non-candidate',()=>{
   assert.equal(v().phase,'results');h.eliminate();
   assert.equal(v().out,'p1');
 });
-test('all-way ties, 7→6→5→4→3→2, timer, final ×3 and duel',()=>{
-  const {h,v,g,advance}=setup();h.start();
-  for(let n=ROSTER.length;n>2;n--){
-    assert.equal(v().durationMs,150000-(ROSTER.length-n)*10000);
+for(let count=2;count<=ROSTER.length;count++) test(`${count} players: ties, timer, final ×3, duel and restart`,()=>{
+  const {h,v,g,advance}=setup(count);h.start();
+  for(let n=count;n>2;n--){
+    assert.equal(v().durationMs,150000-(count-n)*10000);
     h.go();assert.equal(advance(200000),true);
     h.openVoting();
     const ids=v().ballot.order;
@@ -187,6 +204,7 @@ test('all-way ties, 7→6→5→4→3→2, timer, final ×3 and duel',()=>{
     h.eliminate();h.nextRound();
   }
   assert.equal(v().isFinal,true);
+  assert.equal(v().round,count-1);
   assert.equal(v().durationMs,90000);
   h.go();h.answer({ok:true});h.bank();h.endRound();
   assert.equal(v().bank,3000);assert.equal(v().total,3000);
@@ -198,7 +216,8 @@ test('all-way ties, 7→6→5→4→3→2, timer, final ×3 and duel',()=>{
     assert.throws(()=>h.voiceAnswer({seq,phrase:'нет'}));
   }
   assert.equal(v().phase,'winner');assert.equal(v().winner,v().duel.a);
-  h.restart();assert.equal(v().phase,'lobby');assert.equal(v().players.length,ROSTER.length);
+  h.restart();assert.equal(v().phase,'lobby');assert.equal(v().players.length,count);
+  assert.equal(v().canStart,true);
   assert(v().players.every(p=>p.active));
   assert.equal(v().total,0);
 });

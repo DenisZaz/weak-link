@@ -56,7 +56,7 @@ nameField.onblur = () => updateJoin(state);
 
 function showJoin(s) {
   $('#join').classList.remove('hide'); $('#app').innerHTML = '';
-  $('#joined').textContent = s.phase === 'lobby' ? s.players.length + ' / ' + s.roster.length + ' в игре' : 'Игра идёт';
+  $('#joined').textContent = s.phase === 'lobby' ? 'В игре · ' + s.players.length : 'Игра идёт';
   const taken = new Set(s.players.map(p => p.emoji));
   if (chosen && taken.has(chosen)) chosen = null;
   $('#emojis').innerHTML = s.emojis.map(e =>
@@ -91,9 +91,9 @@ function render(s) {
   else if(!me.active && !s.ballot)html+=msg('Вы выбыли','Можно болеть за оставшихся игроков.','hero')+bank;
   else switch(s.phase) {
     case 'lobby':
-      html+=msg('Вы в игре',s.players.length===s.roster.length?'Ждём старта игры':'Ждём остальных игроков','hero')+
-        `<div class="card"><h2>Участники · ${s.players.length} из ${s.roster.length}</h2><div class="roster">
-        ${s.roster.map(n=>s.players.find(p=>p.name===n)).map((p,i)=>`<span class="person">${p?face(p):`<span class="badge">${esc(s.roster[i][0])}</span>${esc(s.roster[i])}`}</span>`).join('')}</div></div>`;
+      html+=msg('Вы в игре',s.players.length===1?'Ждём ещё одного игрока':'Ждём старта игры','hero')+
+        `<div class="card"><h2>Участники · ${s.players.length}</h2><div class="roster">
+        ${seats(s).map(p=>`<span class="person">${face(p)}</span>`).join('')}</div></div>`;
       break;
     case 'ready':
       html+=msg(s.isFinal?'Финал · банк ×3':'Раунд '+s.round,s.turn===pid?'Вы начинаете!':'Начинает '+esc(nameOf(s.turn)),'hero')+bank;

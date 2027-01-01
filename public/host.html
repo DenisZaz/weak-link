@@ -88,15 +88,16 @@ function question(s) {
     </div>`;
 }
 function lobby(s) {
-  const ready=s.players.length===s.roster.length;
+  const available=s.roster.filter(n=>!s.players.some(p=>p.name===n));
+  const hint=!s.canStart?'Для старта нужны хотя бы два игрока. Покажите им QR-код на ТВ.':
+    s.players.length===2?'Если начать вдвоём, вы сразу перейдёте в финал.':'Проверьте порядок хода и начинайте, когда все на месте.';
   const roster=s.players.length?card(s.players.map(p=>`<div class="spread"><b class="person">${face(p)}</b>${btn('Убрать','removePlayer','quiet',{id:p.id})}</div>`).join('')):'';
-  return `<section class="hero welcome">${label('Подготовка')}<h1>Участники <span>${s.players.length} / ${s.roster.length}</span></h1>
-    <div class="meter"><div style="width:${100*s.players.length/s.roster.length}%"></div></div>
-    <p>${ready?'Проверьте порядок хода. Все играют за общий банк.':'Покажите игрокам QR-код на экране ТВ.'}</p>
+  return `<section class="hero welcome">${label('Подготовка')}<h1>Игроков в лобби <span>${s.players.length}</span></h1>
+    <p>${hint}</p>
     <a href="/tv" target="_blank">${icon('tv')}Открыть экран ТВ${icon('arrow')}</a></section>`+
-    showRules()+
-    (ready?seating(s)+next('Начать игру','start')+'<details><summary>Изменить список участников</summary>'+roster+'</details>':roster)+
-    (ready?'':card('<h2>Добавить без телефона</h2><div class="roster">'+s.roster.filter(n=>!s.players.some(p=>p.name===n))
+    (s.canStart?next('Начать игру','start'):'')+showRules()+
+    (s.canStart?seating(s)+'<details><summary>Изменить список участников</summary>'+roster+'</details>':roster)+
+    (!available.length?'':card('<h2>Добавить без телефона</h2><div class="roster">'+available
       .map(n=>btn(icon('plus')+esc(n),'addPlayer','',{name:n})).join('')+'</div>'))+
     `<a class="btn" href="/questions" target="_blank">${icon('edit')}Редактор вопросов · ${s.qCount}</a>`+
     (s.players.length?btn('Очистить список','wipe','quiet'):'');
@@ -180,7 +181,7 @@ function prepare(s) {
     next('Запустить таймер','go')+showRules();
 }
 function render(s) {
-  const arranging=!s.rules && s.phase==='lobby' && s.players.length===s.roster.length;
+  const arranging=s.canStart;
   if(drag && arranging)return;
   if(!arranging)drag=null;
   if(s.phase==='round' && lastVoiceN!==null && s.voiceN>lastVoiceN)toast('Банк по голосу · '+nameOf(s.turn),true);

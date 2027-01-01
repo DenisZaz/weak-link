@@ -218,11 +218,10 @@ function lobby(s) {
     <div class="lobby">
       <section id="qr">${qr.createSvgTag({scalable:true,margin:8})}</section>
       <section class="cast">
-        <h2>В игре <span>${s.players.length} / ${s.roster.length}</span></h2>
-        <div class="roster">${s.roster.map(n=>{
-          const p=s.players.find(x=>x.name===n);
-          return `<div class="seat ${p?'present':''}"><span class="avatar">${p?p.emoji:esc(n[0])}</span>${esc(n)}${p?icon('check'):''}</div>`;
-        }).join('')}</div>
+        <h2>В игре <span>${s.players.length}</span></h2>
+        ${s.players.length ? `<div class="roster">${seats(s).map(p=>
+          `<div class="seat present">${face(p)}${icon('check')}</div>`).join('')}</div>` :
+          '<p class="note">Отсканируйте QR-код, введите имя и выберите аватар.</p>'}
       </section>
     </div>`;
 }

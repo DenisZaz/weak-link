@@ -33,7 +33,16 @@ field.value='  Мария ';field.oninput();
 assert(hint.textContent.includes('Маша'));
 assert(enter.disabled); // Still needs an avatar.
 ROSTER.forEach((name,i)=>{
-  assert(!host(v()).includes('Начать игру'));
+  const panel=host(v());
+  assert.equal(panel.includes('Начать игру'),i>=2);
+  assert.equal((panel.match(/data-seat="/g)||[]).length,i>=2?i:0);
+  assert.equal((panel.match(/data-act="addPlayer"/g)||[]).length,ROSTER.length-i);
+  assert(!tv(g.view('tv')).includes(name));
+  if(i){
+    const waiting=player(pview('p0'),'p0');
+    assert(!waiting.includes(name));
+    assert.equal(waiting.includes('Ждём старта игры'),i>=2);
+  }
   g.addPlayer('p'+i,name,EMOJIS[i]);
 });
 player({...pview(null),offline:[]},null);
