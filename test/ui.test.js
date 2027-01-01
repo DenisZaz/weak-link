@@ -3,10 +3,11 @@ const {createGame,ROSTER,EMOJIS}=require(process.cwd()+'/game.js');
 const q=Array.from({length:50},(_,i)=>({topic:'Topic'+i%9,q:'Test'+i,a:'Answer'+i}));
 function ui(file, capture) {
  const els=new Map();
- function el(key){if(!els.has(key))els.set(key,{innerHTML:'',textContent:'',className:'',classList:{add(){},remove(){},toggle(){}},style:{},remove(){}});return els.get(key)}
- const context={console, setInterval(){},setTimeout(){}, document:{querySelector:el,querySelectorAll:()=>[],body:el('body')}, window:{},localStorage:{getItem:()=>null},sessionStorage:{getItem:()=>null},location:{search:''},URLSearchParams, qrcode:()=>({addData(){},make(){},createSvgTag:()=>'<svg></svg>'}),Voice:require('../public/voice'),EventSource:class{},fetch:()=>new Promise(()=>{})};
+ function el(key){if(!els.has(key))els.set(key,{value:'',innerHTML:'',textContent:'',className:'',classList:{add(){},remove(){},toggle(){}},setAttribute(k,v){this[k]=v},style:{},remove(){}});return els.get(key)}
+ const context={console, setInterval(){},setTimeout(){},clearTimeout(){}, document:{querySelector:el,querySelectorAll:()=>[],body:el('body')}, window:{},localStorage:{getItem:()=>null},sessionStorage:{getItem:()=>null},location:{search:''},URLSearchParams, qrcode:()=>({addData(){},make(){},createSvgTag:()=>'<svg></svg>'}),Voice:require('../public/voice'),EventSource:class{},fetch:()=>new Promise(()=>{})};
  vm.createContext(context);
  vm.runInContext(fs.readFileSync('public/common.js','utf8'),context);
+ if(file==='index') vm.runInContext(fs.readFileSync('public/names.js','utf8'),context);
  const src=fs.readFileSync('public/'+file+'.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
  vm.runInContext(src,context);
  if(capture) capture(context);
@@ -16,12 +17,31 @@ function ui(file, capture) {
    return el('#app').innerHTML;
  }
 }
-let hostContext;
-const host=ui('host',ctx=>{hostContext=ctx}),tv=ui('tv'),player=ui('index');
+let hostContext,playerContext;
+const host=ui('host',ctx=>{hostContext=ctx}),tv=ui('tv'),player=ui('index',ctx=>{playerContext=ctx});
 let g=createGame(q),h=g.host;
 const v=()=>g.view('host'), pview=id=>g.view('player',id);
 player(pview(null),null);
-ROSTER.forEach((name,i)=>g.addPlayer('p'+i,name,EMOJIS[i]));
+const field=playerContext.document.querySelector('#playerName');
+const enter=playerContext.document.querySelector('#joinBtn');
+const hint=playerContext.document.querySelector('#nameHint');
+assert(enter.disabled);
+field.value='Саша';field.oninput();field.onblur();
+assert.equal(field['aria-invalid'],'true');
+assert(enter.disabled);
+field.value='  Мария ';field.oninput();
+assert(hint.textContent.includes('Маша'));
+assert(enter.disabled); // Still needs an avatar.
+ROSTER.forEach((name,i)=>{
+  assert(!host(v()).includes('Начать игру'));
+  g.addPlayer('p'+i,name,EMOJIS[i]);
+});
+player({...pview(null),offline:[]},null);
+assert.equal(field.value,'  Мария ');
+assert(enter.disabled && hint.textContent.includes('уже подключён'));
+player({...pview(null),offline:['p0']},null);
+assert(!enter.disabled && enter.textContent.includes('Вернуться'));
+assert(hint.textContent.includes(EMOJIS[0]));
 host(v());tv(g.view('tv'));player(pview('p0'),'p0');
 const lobby=host(v());
 assert(lobby.includes('Начать игру'));
@@ -71,7 +91,7 @@ let rounds=0;while(v().phase==='ready'){
  h.answer({ok:true});h.endRound();
  const results=host(v());
  const lines=v().quips||[];
- assert.equal(lines.length,[5,5,4,4,0][rounds]);
+ assert.equal(lines.length,[5,5,4,4,4,0][rounds]);
  assert.equal((results.match(/data-quip=/g)||[]).length,lines.length);
  assert.equal(g.view('tv').quips,undefined);
  assert.equal(pview(v().turn).quips,undefined);
@@ -140,8 +160,8 @@ let rounds=0;while(v().phase==='ready'){
  }else{h.openVoting();host(v());tv(g.view('tv'));h.duelStart({id:v().duel.a});while(v().phase==='duel'){host(v());tv(g.view('tv'));h.duelAnswer({ok:v().duel.turn===v().duel.a});}host(v());tv(g.view('tv'));g.view('tv').players.forEach(p=>player(pview(p.id),p.id));}
  rounds++;
 }
-assert.equal(seenQuips.size,18);
-assert.equal(rounds,5);assert.equal(v().phase,'winner');console.log('All three client renderers exercised over five rounds, elimination and final duel; no JS exceptions.');
+assert.equal(seenQuips.size,22);
+assert.equal(rounds,6);assert.equal(v().phase,'winner');console.log('All three client renderers exercised over six rounds, elimination and final duel; no JS exceptions.');
 
 
 require('node:test')('topic gallery, search, edit, import, undo, restore one topic and save', async () => {

@@ -122,13 +122,15 @@ td:last-child,th:last-child{text-align:right;padding-right:var(--pad);white-spac
 .player{max-width:510px}
 .player .brand{justify-content:center;padding:24px 0}
 .prompt{font-size:18px;font-weight:800}.prompt small{font-size:13px;font-weight:650}
-.player .roster button{justify-content:start;padding:9px;gap:7px}
+#playerName{background:var(--field);font-size:18px;font-weight:700}
+#playerName[aria-invalid=true]{border-color:var(--bad);outline-color:var(--bad)}
+#nameHint{display:block;margin:7px 2px 0;font-size:14px}
+#avatarTitle{margin-bottom:10px}
 .badge{font-size:16px;color:var(--blue)}
-.roster i{margin-left:auto;color:var(--blue);font-style:normal}
 .emojis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .emojis button{padding:0;background:var(--control);border:none;font-size:clamp(20px,6.1vw,30px);aspect-ratio:1;min-height:0;border-radius:12px}
 .emojis button:disabled{opacity:.25}
-button.sel,.emojis button.sel{box-shadow:inset 0 0 0 2px var(--blue);background:#224479}
+.emojis button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--blue);background:#224479}
 .profile{gap:12px}
 .profile .person{font-size:18px}
 .personal{display:grid;grid-template-columns:1fr 1fr 1.2fr;background:var(--surface);padding:12px 0;border-radius:16px;box-shadow:var(--shadow)}
@@ -153,7 +155,7 @@ button.sel,.emojis button.sel{box-shadow:inset 0 0 0 2px var(--blue);background:
  .scores h2{font-size:16px}.switch button{padding:5px 8px}
  .identity{font-size:13px;gap:3px}.identity .avatar{font-size:15px}
  table{font-size:14px}thead th{font-size:11px}
- .roster button,.controls button,.player .roster button{font-size:14px;padding:8px 4px}
+ .roster button,.controls button{font-size:14px;padding:8px 4px}
 }
 @media(max-height:760px){
  .host,.controls{gap:8px}.live{padding:9px 12px}

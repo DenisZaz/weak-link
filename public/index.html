@@ -1,49 +1,80 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Слабое звено</title><link rel="stylesheet" href="/common.css"></head><body>
 <div class="wrap player"><header id="logo"></header>
-  <form id="join" class="card hide" >
-    <h3 class="prompt">Выберите имя <small id="joined"></small></h3><div id="roster" class="roster"></div>
-    <p id="hint" class="prompt"></p>
-    <div id="emojis" class="emojis"></div>
-    <button id="joinBtn" class="primary">Войти в игру →</button>
+  <form id="join" class="card hide">
+    <div class="prompt"><label for="playerName">Ваше имя</label><small id="joined"></small></div>
+    <div>
+      <input id="playerName" name="name" type="text" placeholder="Введите имя" required maxlength="40"
+        autocomplete="given-name" autocapitalize="words" spellcheck="false" aria-describedby="nameHint">
+      <small id="nameHint" role="status"></small>
+    </div>
+    <div id="avatars" role="group" aria-labelledby="avatarTitle">
+      <p id="avatarTitle" class="prompt">Выберите аватар</p>
+      <div id="emojis" class="emojis"></div>
+    </div>
+    <button id="joinBtn" class="primary" disabled>Войти в игру →</button>
   </form>
   <div id="app"></div>
 </div>
-<script src="/common.js"></script><script>
+<script src="/common.js"></script><script src="/names.js"></script><script>
 $('#logo').innerHTML = brand;
 let pid = null;
-let es = null, chosen = null, name = null;
+const nameField = $('#playerName');
+let es = null, chosen = null, pending = false, hintTimer;
 
 function start() {
   if (es) es.close();
   es = connect('role=player', render);
 }
 
+function updateJoin(s, typing = false) {
+  const name = PlayerNames.resolve(nameField.value);
+  const player = s.players.find(p => p.name === name);
+  const lobby = s.phase === 'lobby';
+  const returning = player && s.offline?.includes(player.id);
+  let error = '';
+  if (!name && !typing && nameField.value.trim()) error = 'Имя не найдено. Проверьте написание.';
+  if (player && !returning) error = 'Этот игрок уже подключён.';
+  if (name && !player && !lobby) error = 'Этого игрока нет в текущей партии.';
+
+  const hint = $('#nameHint');
+  hint.textContent = error || (returning ? player.emoji + ' ' + name + ' · Ваш аватар сохранён'
+    : name ? 'Имя в игре — ' + name
+    : lobby ? 'Подойдёт полное или короткое имя.' : 'Введите своё имя, чтобы вернуться в игру.');
+  hint.className = error ? 'red' : name ? 'green' : '';
+  nameField.setAttribute('aria-invalid', String(!!error));
+  $('#avatars').classList.toggle('hide', !lobby || !!player);
+  $('#joinBtn').textContent = returning || !lobby ? 'Вернуться в игру →' : 'Войти в игру →';
+  $('#joinBtn').disabled = pending || !name || !!error || (!returning && !chosen);
+}
+nameField.oninput = () => {
+  clearTimeout(hintTimer);
+  updateJoin(state, true);
+  hintTimer = setTimeout(() => updateJoin(state), 500);
+};
+nameField.onblur = () => updateJoin(state);
+
 function showJoin(s) {
   $('#join').classList.remove('hide'); $('#app').innerHTML = '';
-  $('#joined').textContent = s.players.length + ' / ' + s.roster.length + ' в игре';
-  const lobby = s.phase === 'lobby';
-  const player = n => s.players.find(p => p.name === n);
-  const available = n => player(n) ? !!s.offline?.includes(player(n).id) : lobby;
-  if (!name || !available(name)) name = null;
-  $('#roster').innerHTML = s.roster.map(n =>
-    `<button type="button" class="${name === n ? 'sel' : ''}" data-name="${esc(n)}" ${available(n) ? '' : 'disabled'}>
-      <span class="badge">${player(n)?.emoji || (name === n && chosen) || esc(n[0])}</span>${esc(n)}<i>${name === n ? '✓' : ''}</i></button>`).join('');
-  document.querySelectorAll('[data-name]').forEach(b => b.onclick = () => { name = b.dataset.name; showJoin(state); });
-  const joining = lobby && !player(name);
-  $('#emojis').classList.toggle('hide', !joining);
-  $('#hint').textContent = joining ? 'Выберите аватар' : name ? 'Ваша карточка уже в игре' : 'Выберите своё имя, чтобы вернуться в игру';
+  $('#joined').textContent = s.phase === 'lobby' ? s.players.length + ' / ' + s.roster.length + ' в игре' : 'Игра идёт';
   const taken = new Set(s.players.map(p => p.emoji));
   if (chosen && taken.has(chosen)) chosen = null;
   $('#emojis').innerHTML = s.emojis.map(e =>
-    `<button type="button" data-e="${e}" class="${e === chosen ? 'sel' : ''}" ${taken.has(e) ? 'disabled' : ''}>${e}</button>`).join('');
+    `<button type="button" data-e="${e}" aria-pressed="${e === chosen}" ${taken.has(e) ? 'disabled' : ''}>${e}</button>`).join('');
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { chosen = b.dataset.e; showJoin(state); });
-  $('#joinBtn').disabled = !name || (joining && !chosen);
+  updateJoin(s);
 }
 $('#join').onsubmit = async e => {
   e.preventDefault();
-  const d = await api({ type: 'join', name, emoji: chosen });
-  if (!d) return;
+  if ($('#joinBtn').disabled) return;
+  pending = true;
+  $('#joinBtn').disabled = true;
+  const d = await api({ type: 'join', name: nameField.value, emoji: chosen });
+  pending = false;
+  if (!d) return updateJoin(state);
+  clearTimeout(hintTimer);
+  nameField.value = '';
+  chosen = null;
   start();
 };
 

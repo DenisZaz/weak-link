@@ -7,14 +7,14 @@ const STEP_SEC = 10;           // каждый следующий короче �
 const MIN_SEC = 90;
 const DUEL_PAIRS = 5;
 const VOICE_WINDOW_MS = 8000;  // оставлено для совместимости экспорта; в voiceBank больше не используется
-const ROSTER = ['Маша', 'Яна', 'Лиза', 'Данил', 'Степа', 'Андрей'];
+const { roster: ROSTER, resolve: playerName } = require('./public/names');
 const EMOJIS = ['🦊', '🐼', '🐸', '🦁', '🐯', '🐵', '🐧', '🦄', '🐙', '🦖', '🐶', '🐱', '🐰', '🐨',
   '🦉', '🐝', '🐢', '🐳', '🦔', '🐷', '🐻', '🦈', '🎅', '🤖', '👽', '🐺', '🦆', '🐮'];
 
 const timeLabel = seconds => Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2, '0');
 const RULES = [
-  { title: 'Шесть игроков, один приз', rows: [
-    ['Общий банк', 'Вы вместе копите приз. После каждого из четырёх раундов один игрок выбывает.'],
+  { title: 'Семь игроков, один приз', rows: [
+    ['Общий банк', 'Вы вместе копите приз. После каждого из пяти раундов один игрок выбывает.'],
     ['По кругу', 'Начинает игрок на первом месте. Отвечайте по очереди, без подсказок.'],
     ['Следующий раунд', 'Начинает лучший из оставшихся. Выше тот, у кого больше верных ответов, меньше ошибок, больше вклад в банк.']
   ] },
@@ -40,7 +40,7 @@ const RULES = [
   ] }
 ];
 
-// Реплики для ведущего перед четырьмя исключениями. Парные фразы идут подряд.
+// Реплики для ведущего перед исключениями. Парные фразы идут подряд.
 const QUIPS = [
   [
     'Кто напрасно надеялся, что ему хватит знаний, полученных в школе?',
@@ -67,6 +67,12 @@ const QUIPS = [
     'Чей мешок знаний забит фальшивыми монетами?',
     'Кто воздвиг памятник собственному величию?',
     'Кого пора свалить с постамента?'
+  ],
+  [
+    'Кто уже придумал, на что потратит выигрыш?',
+    'А кому придётся отменить заказ?',
+    'Кто дошёл до самого финала и остановился у двери?',
+    'Кто из троих сейчас узнает, что третий лишний?'
   ]
 ];
 
@@ -113,11 +119,10 @@ function createGame(initial, now = () => Date.now()) {
   const freeEmojis = () => EMOJIS.filter(e => !s.players.some(p => p.emoji === e));
 
   function addPlayer(id, name, emoji) {
-    name = String(name || '').trim().slice(0, 20);
-    name = ROSTER.find(n => n.toLowerCase() === name.toLowerCase());
-    need(name, 'Выберите имя из списка');
+    name = playerName(name);
+    need(name, 'Имя не найдено. Проверьте написание.');
     need(s.phase === 'lobby', 'Игра уже идёт');
-    need(!s.players.some(p => p.name.toLowerCase() === name.toLowerCase()), 'Такое имя уже есть');
+    need(!s.players.some(p => p.name === name), 'Такое имя уже есть');
     need(s.players.length < ROSTER.length, 'Все участники уже в игре');
     if (!EMOJIS.includes(emoji)) emoji = null;
     need(!emoji || !s.players.some(p => p.emoji === emoji), 'Этот смайлик уже занят');
@@ -226,7 +231,7 @@ function createGame(initial, now = () => Date.now()) {
 
   function requireLobby() {
     need(s.phase === 'lobby', 'Игра уже началась');
-    need(s.players.length === ROSTER.length, 'Нужны все шесть участников');
+    need(s.players.length === ROSTER.length, 'Нужны все семь участников');
   }
 
   const host = {

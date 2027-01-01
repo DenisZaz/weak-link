@@ -56,6 +56,7 @@ body:after{position:fixed;inset:0;pointer-events:none;content:""}
 .seat,.lineup b{display:flex;align-items:center;gap:.55em;min-width:0;background:#ffffff0b;border:1px solid #abcaff35;font-weight:800;border-radius:.55em;padding:.4em .65em;color:#bdcbee}
 .avatar{background:#ffffff14;font-size:1.15em;width:1.7em;height:1.7em}
 .seat.present{color:white;background:linear-gradient(110deg,#234682,#17386c);border-color:#5786d9}
+.seat:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - .25em)}
 .present .icon{margin-left:auto;color:#72f1cf;width:1em}
 /* Общая цепочка, таймер и банк */
 .scene.round{gap:4vh}
@@ -127,6 +128,7 @@ body:after{position:fixed;inset:0;pointer-events:none;content:""}
 @keyframes open-card{from{opacity:0;transform:translateY(.6em) scale(.96)}}
 .ranking{width:min(100%,48em);border-radius:.9em;overflow:hidden;font-size:1em;background:var(--glass);box-shadow:0 .7em 1.5em #01072188}
 .ranking td,.ranking th{border-color:#5786d24a;padding:.37em .55em;text-align:center}
+.ranking:has(tbody tr:nth-child(7)) tbody :is(td,th){padding-block:.24em}
 .ranking th:first-child{text-align:left;padding-left:1.3em}
 .ranking .person{gap:.6em}
 .ranking thead th{padding-block:.95em;font-size:.76em;letter-spacing:.035em;color:#cbdbff;background:#1a376e}

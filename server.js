@@ -6,6 +6,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { createGame } = require('./game');
+const { resolve: playerName } = require('./public/names');
 
 const PORT = Number(process.env.PORT) || 3000;
 const SAVE = path.join(__dirname, 'save.json');
@@ -139,7 +140,7 @@ setInterval(() => { if (game.tick()) broadcast(); }, 200);
 setInterval(() => clients.forEach(c => c.res.write(': ping\n\n')), 15000);
 
 const PAGES = { '/': 'index.html', '/tv': 'tv.html', '/host': 'host.html', '/questions': 'questions.html',
-  '/common.css': 'common.css', '/common.js': 'common.js', '/qr.js': 'qr.js', '/voice.js': 'voice.js' };
+  '/common.css': 'common.css', '/common.js': 'common.js', '/names.js': 'names.js', '/qr.js': 'qr.js', '/voice.js': 'voice.js' };
 for (const font of ['manrope','unbounded']) {
   for (const subset of ['latin','cyrillic']) {
     const file = 'fonts/' + font + '-' + subset + '.woff2';
@@ -222,14 +223,14 @@ http.createServer((req, res) => {
         }
         if (a.type === 'join') {
           // тот же игрок вернулся с новой вкладки или телефона
-          const name = String(a.name || '').trim().toLowerCase();
-          const old = game.view('tv').players.find(p => p.name.toLowerCase() === name);
+          const name = playerName(a.name);
+          const old = game.view('tv').players.find(p => p.name === name);
           if (old) {
             if (online(old.id)) throw new Error('Этот игрок уже подключён');
             return joinPhone(res, old.id);
           }
           const id = crypto.randomUUID();
-          game.addPlayer(id, a.name, a.emoji);
+          game.addPlayer(id, name, a.emoji);
           return joinPhone(res, id);
         }
         if (a.type === 'vote' || a.type === 'decide') {

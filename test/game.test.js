@@ -36,14 +36,34 @@ function hidden(g) {
     }
   }
 }
-test('fixed roster, unique names and avatars, six players required',()=>{
-  let g = createGame(questions);
-  assert.throws(()=>g.addPlayer('x','Петя',EMOJIS[0]),/списка/);
-  g.addPlayer('p','маша',EMOJIS[0]);
-  assert.throws(()=>g.addPlayer('q','Маша',EMOJIS[1]),/имя/);
+test('only known names are accepted and aliases share one seat',()=>{
+  const g = createGame(questions);
+  for (const bad of [null, 1, ['Яна'], {}, '', '   ', 'Петя', 'Ма', 'Маша!', 'Лиза2', 'Яна Маша', 'Валерий']) {
+    assert.throws(()=>g.addPlayer('x',bad,EMOJIS[0]),/Имя не найдено/);
+  }
+  assert.equal(g.view('tv').players.length,0);
+  g.addPlayer('p','  мАрИя  ',EMOJIS[0]);
+  assert.throws(()=>g.addPlayer('q','Машенька',EMOJIS[1]),/имя/);
   assert.throws(()=>g.addPlayer('q','Яна',EMOJIS[0]),/смайлик/);
-  assert.throws(()=>g.host.start(),/шесть/);
+  assert.throws(()=>g.host.start(),/семь/);
   assert.equal(g.view('tv').players[0].name,'Маша');
+});
+test('all seven players are required, including Valya',()=>{
+  const g = createGame(questions);
+  const variants = [
+    ['Яна','Яночка','Yana'], ['Маша','Маруся','Maria'], ['Лиза','Елизавета','Lisa'],
+    ['Степа','СТЁПА','Степан','Сте\u0308пка','Styopa'], ['Андрей','Андрюша','Andrei'],
+    ['Данил','Данила','Даниил','Даня','Danil'], ['Валя','Валентина','Валентин','Valya']
+  ];
+  assert.equal(ROSTER.length,variants.length);
+  for (const [i,[name,first,...others]] of variants.entries()) {
+    assert.throws(()=>g.host.start(),/семь/);
+    g.host.addPlayer({id:'p'+i, name:first, emoji:EMOJIS[i]});
+    assert.equal(g.view('tv').players[i].name,name);
+    for (const alias of [name,...others]) assert.throws(()=>g.addPlayer('x',alias),/имя уже есть/);
+  }
+  g.host.start();
+  assert.equal(g.view('tv').phase,'ready');
 });
 test('one shared chain, voice, manual banking, undo and individual totals',()=>{
   const {h,v,g}=setup();
@@ -106,13 +126,13 @@ test('private ballots, manual reveal in seat order, reconnect and automatic plur
   assert.deepEqual(v().ballot.cast,['p3']);
   assert.throws(()=>vote(g,'p3','p1'));
   vote(g,'p0','p2'); vote(g,'p1','p2'); vote(g,'p2','p4');
-  vote(g,'p4','p5'); vote(g,'p5','p4');
+  vote(g,'p4','p5'); vote(g,'p5','p4'); vote(g,'p6','p5');
   hidden(g);
   assert.deepEqual(v().ballot.revealed,[]);
   assert.throws(()=>h.showResults());
   assert.throws(()=>h.revealVote({index:2}));
   assert.throws(()=>h.eliminate());
-  for(let index=0;index<6;index++){
+  for(let index=0;index<ROSTER.length;index++){
     h.revealVote({index});
     assert.throws(()=>h.revealVote({index}));
     if(index===0)g.load(JSON.parse(JSON.stringify(g.dump())));
@@ -122,7 +142,7 @@ test('private ballots, manual reveal in seat order, reconnect and automatic plur
     assert.deepEqual(opened,v().ballot.revealed);
     hidden(g);
   }
-  assert.throws(()=>h.revealVote({index:6}));
+  assert.throws(()=>h.revealVote({index:ROSTER.length}));
   h.showResults();
   assert.equal(v().phase,'results');
   assert.equal(v().ballot.choice,'p2');
@@ -135,7 +155,7 @@ test('private ballots, manual reveal in seat order, reconnect and automatic plur
 });
 test('only strongest breaks a tie, may not choose self or a non-candidate',()=>{
   const {g,h,v}=setup();h.start();h.go();h.answer({ok:true});h.endRound();h.openVoting();
-  ['p1','p0','p1','p0','p1','p0'].forEach((id,i)=>vote(g,'p'+i,id));
+  ['p1','p0','p1','p0','p1','p0','p3'].forEach((id,i)=>vote(g,'p'+i,id));
   v().ballot.order.forEach((_,index)=>h.revealVote({index}));
   h.showResults();
   assert.equal(v().phase,'tieBreak');assert.equal(v().stronger,'p0');
@@ -150,9 +170,10 @@ test('only strongest breaks a tie, may not choose self or a non-candidate',()=>{
   assert.equal(v().phase,'results');h.eliminate();
   assert.equal(v().out,'p1');
 });
-test('all-way ties, 6→5→4→3→2, timer, final ×3 and duel',()=>{
+test('all-way ties, 7→6→5→4→3→2, timer, final ×3 and duel',()=>{
   const {h,v,g,advance}=setup();h.start();
-  for(let n=6;n>2;n--){
+  for(let n=ROSTER.length;n>2;n--){
+    assert.equal(v().durationMs,150000-(ROSTER.length-n)*10000);
     h.go();assert.equal(advance(200000),true);
     h.openVoting();
     const ids=v().ballot.order;
@@ -166,6 +187,7 @@ test('all-way ties, 6→5→4→3→2, timer, final ×3 and duel',()=>{
     h.eliminate();h.nextRound();
   }
   assert.equal(v().isFinal,true);
+  assert.equal(v().durationMs,90000);
   h.go();h.answer({ok:true});h.bank();h.endRound();
   assert.equal(v().bank,3000);assert.equal(v().total,3000);
   h.openVoting();assert.equal(v().ballot,null);
@@ -176,7 +198,7 @@ test('all-way ties, 6→5→4→3→2, timer, final ×3 and duel',()=>{
     assert.throws(()=>h.voiceAnswer({seq,phrase:'нет'}));
   }
   assert.equal(v().phase,'winner');assert.equal(v().winner,v().duel.a);
-  h.restart();assert.equal(v().phase,'lobby');assert.equal(v().players.length,6);
+  h.restart();assert.equal(v().phase,'lobby');assert.equal(v().players.length,ROSTER.length);
   assert(v().players.every(p=>p.active));
   assert.equal(v().total,0);
 });
@@ -228,18 +250,20 @@ test('one mixed deck across rounds, the final and duel, even after reloading', (
     seen.add(q.q);
   }
   assert.deepEqual(g.getQuestions(),bank);
-  for(let i=0;i<5;i++){
+  const rounds=ROSTER.length-1;
+  for(let i=0;i<rounds;i++){
     assert.equal(v().phase,'ready');
     assert(!('options' in v()));
     h.go();
-    // 64 questions per round leave four for the duel.
-    for(let n=0;n<64;n++){
+    // Distribute all but the last four questions across the rounds.
+    const count=Math.floor((bank.length-4-seen.size)/(rounds-i));
+    for(let n=0;n<count;n++){
       if(n)h.answer({ok:false});
       record();
     }
     h.endRound();
     h.openVoting();
-    if(i<4){
+    if(!v().isFinal){
       finishBallot(g,v().ballot.order[0]);
       h.nextRound();
       g.load(JSON.parse(JSON.stringify(g.dump())));
@@ -307,18 +331,18 @@ test('voice verdicts, pause, stale commands and undo',()=>{
 
 test('seat order wraps, persists and skips eliminated seats',()=>{
   const {h,v,g}=setup();
-  const ids=['p3','p1','p0','p2','p4','p5'];
+  const ids=['p3','p1','p0','p2','p4','p5','p6'];
   ids.forEach((id,to)=>h.moveSeat({id,to}));
   assert.deepEqual(v().seatOrder,ids);
-  assert.throws(()=>h.moveSeat({id:'p3',to:6}));
+  assert.throws(()=>h.moveSeat({id:'p3',to:ids.length}));
   assert.throws(()=>h.moveSeat({id:'unknown',to:0}));
   g.load(JSON.parse(JSON.stringify(g.dump())));
   h.start();
   assert.throws(()=>h.moveSeat({id:'p1',to:0}));
   h.go();
-  for(let i=0;i<6;i++){
+  for(let i=0;i<ids.length;i++){
     assert.equal(v().turn,ids[i]);
-    assert.equal(v().nextTurn,ids[(i+1)%6]);
+    assert.equal(v().nextTurn,ids[(i+1)%ids.length]);
     h.answer({ok:i===1});
   }
   assert.equal(v().turn,ids[0]);
@@ -329,7 +353,7 @@ test('seat order wraps, persists and skips eliminated seats',()=>{
   h.undo();assert.equal(v().turn,ids[1]);
   h.restart();assert.deepEqual(v().seatOrder,ids);
   h.removePlayer({id:'p1'});g.addPlayer('new',ROSTER[1],EMOJIS[1]);
-  assert.deepEqual(v().seatOrder,['p3','p0','p2','p4','p5','new']);
+  assert.deepEqual(v().seatOrder,['p3','p0','p2','p4','p5','p6','new']);
   const old=JSON.parse(JSON.stringify(g.dump()));
   delete old.s.seatOrder;
   g.load(old);
