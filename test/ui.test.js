@@ -83,6 +83,9 @@ let rounds=0;while(v().phase==='ready'){
  tv(g.view('tv'));g.view('tv').players.forEach(p=>player(pview(p.id),p.id));
  h.go();
  a=host(v());assert(a.includes('Верно'));assert(a.includes('БАНК'));
+ assert(a.includes('data-act="skip"') && a.includes('Пропустить'));
+ assert(!player(pview(v().turn),v().turn).includes('data-act="skip"'));
+ assert(!tv(g.view('tv')).includes('data-act="skip"'));
  assert(!a.includes('data-act="playClip"'));
  const clipState={...v(),q:{...v().q,audio:true}};
  const withClip=host(clipState);

@@ -102,6 +102,7 @@ td:last-child,th:last-child{text-align:right;padding-right:var(--pad);white-spac
 .live .clock{font:700 clamp(30px,8vw,42px) var(--display);letter-spacing:-.02em}
 .hero .clock.red{color:#ff8498}
 .qa{gap:16px;overflow-wrap:anywhere}.qa .person{font-size:18px}
+.qa .skip{width:auto;min-height:42px;padding:8px 10px;gap:4px;font-size:14px;color:var(--blue)}
 .qa h2{font-size:clamp(20px,5.5vw,26px);line-height:1.29;letter-spacing:-.025em}
 .answer{color:#73edbe;background:#10372f;padding:12px;border-radius:12px;font-size:18px;font-weight:800}
 .controls{gap:9px}.controls .ok,.controls .no{font-size:18px;min-height:64px}

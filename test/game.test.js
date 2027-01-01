@@ -82,6 +82,47 @@ test('lobby allows any two players, keeps registration open until start and clos
   assert.equal(v().isFinal,true);
   assert.throws(()=>g.addPlayer('d','Яна'),/уже идёт/);
 });
+test('skip replaces only the question, supports pause and undo, rejects stale commands',()=>{
+  const {h,g,v,advance}=setup(6);
+  const skip=()=>h.skip({seq:v().turnSeq});
+  assert.throws(skip,/Нет вопроса/);
+  h.start();h.go();h.answer({ok:true});h.bank();h.answer({ok:true});
+  const before=v(), players=structuredClone(g.dump().s.players);
+  advance(1250);
+  skip();
+  assert.notEqual(v().q.q,before.q.q);
+  assert.equal(v().leftMs,before.leftMs-1250);
+  for(const key of ['turn','nextTurn','bank','chain','total'])assert.equal(v()[key],before[key]);
+  assert.deepEqual(g.dump().s.players,players);
+  assert.throws(()=>h.skip({seq:before.turnSeq}),/сменился/);
+  assert.throws(()=>h.voiceAnswer({seq:before.turnSeq,phrase:'да'}),/сменился/);
+  h.undo();
+  assert.deepEqual(v().q,before.q);
+  h.pause();skip();advance(2000);
+  assert(v().paused);
+  assert.equal(v().leftMs,before.leftMs-1250);
+  assert.notEqual(v().q.q,before.q.q);
+  h.endRound();assert.throws(skip,/Нет вопроса/);
+});
+test('final and duel skips keep the player and marks, rematch continues the same deck',()=>{
+  const {h,g,v}=setup(2);
+  const skip=()=>h.skip({seq:v().turnSeq});
+  h.start();h.go();const first=v().q.q;
+  skip();assert.notEqual(v().q.q,first);assert.equal(v().turn,'p0');
+  h.endRound();h.openVoting();h.duelStart({id:'p1'});h.duelAnswer({ok:true});
+  const marks=structuredClone(v().duel), question=v().q.q;
+  skip();assert.notEqual(v().q.q,question);
+  assert.deepEqual(v().duel,marks);
+  const used=g.dump().s.seen.slice();
+  assert.equal(new Set(used).size,5);
+  h.restart();
+  g.load(structuredClone(g.dump()));
+  h.start();h.go();
+  assert(!used.includes(v().q.q));
+  assert.deepEqual(g.dump().s.seen,[...used,v().q.q]);
+  h.wipe();
+  assert.deepEqual(g.dump().s.seen,[]);
+});
 test('one shared chain, voice, manual banking, undo and individual totals',()=>{
   const {h,v,g}=setup();
   h.start();h.go();

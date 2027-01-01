@@ -75,7 +75,7 @@ function question(s) {
   const duel = s.phase==='duel', id = duel?s.duel.turn:s.turn;
   const type = duel?'duelAnswer':'answer';
   return `<section class="card qa">
-    <div class="spread"><b class="person">${who(id)}</b>${label(duel?'Дуэль':s.isFinal?'Финал':'Вопрос')}</div>
+    <div class="spread"><b class="person">${who(id)}</b>${btn('Пропустить'+icon('arrow'),'skip','skip',{seq:s.turnSeq})}</div>
     <h2>${esc(s.q.q)}</h2>
     ${s.q.audio?btn(icon('play')+'Воспроизвести на ТВ','playClip','primary',{seq:s.turnSeq},s.paused):''}
     <div class="answer">${icon('check')}<span>${esc(s.q.a)}</span></div>

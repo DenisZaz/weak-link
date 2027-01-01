@@ -92,8 +92,10 @@ function createGame(initial, now = () => Date.now()) {
   }
   function reset(keepPlayers) {
     const seats = keepPlayers && s ? s.seatOrder.slice() : [];
+    const seen = keepPlayers && s ? s.seen.slice() : [];
     s = blank(keepPlayers && s ? s.players.map(p => fresh(p.id, p.name, p.emoji)) : []);
     s.seatOrder = seats;
+    s.seen = seen;
     history = [];
   }
   function fresh(id, name, emoji) {
@@ -290,6 +292,15 @@ function createGame(initial, now = () => Date.now()) {
       need(ok !== null, 'Неизвестная оценка');
       if (s.phase === 'duel') host.duelAnswer({ ok });
       else host.answer({ ok });
+    },
+    skip({seq}) {
+      need((s.phase === 'round' || s.phase === 'duel') && s.q, 'Нет вопроса для пропуска');
+      need(seq === s.turnSeq, 'Вопрос уже сменился');
+      need(questions.some(x => x.q !== s.q.q), 'В банке нет другого вопроса');
+      if (s.phase === 'round') snapshot();
+      // Тот же игрок и таймер. Запоздалые голосовые команды и звук относятся к старому вопросу.
+      newTurn();
+      nextQuestion();
     },
     answer(a) {
       need(s.phase === 'round' && !s.paused, 'Нет активного раунда');
